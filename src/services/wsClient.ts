@@ -100,12 +100,69 @@ export class WSClient {
     socket.on("game_state", cb)
   }
 
+  offGameState(cb: (data: IGameState) => any) {
+    socket.off("game_state", cb);
+  }
+
+
   onGameStarted(cb: (data: { time_to_start: number }) => any) {
     socket.on("game_started", cb)
   }
 
   move(dx: number, dy: number) {
     socket.emit("move", { dx, dy })
+  }
+
+
+  // createRoom() {
+  //   socket.emit("create_room", {
+  //     entry_fee: 0,
+  //     min_players: 2,
+  //     max_players: 50
+  //   })
+  // }
+
+  getLeaderboard() {
+    socket.emit("get_leaderboard")
+  }
+  onLeaderboardError(cb: (data: { message: string }) => any) {
+    socket.on("leaderboard_error", cb)
+  }
+  onLeaderboard(cb: (data: any) => any) {
+    socket.on("leaderboard", cb)
+  }
+
+  activateSkill(skillType: string) {
+    // - skill_type: тип навыка ("teleport", "shield", "boost")
+    socket.emit("activate_skill", { skill_type: skillType })
+  }
+  onSkillActivated(cb: (data: any) => any) {
+    socket.on("skill_activated", cb)
+  }
+  onSkillError(cb: (data: any) => any) {
+    socket.on("skill_error", cb)
+  }
+
+  exitGame(exit_type: string) {
+    // - exit_type: "early" (до топ-10), "super" (из супер игры)
+    socket.emit("exit_game", { exit_type })
+  }
+
+  onFinished(cb: (data: any) => any) {
+    socket.on("finished", cb)
+  }
+  onPhaseChanged(cb: (data: any) => any) {
+    socket.on("phase_changed", cb)
+  }
+
+  getGameResult() {
+    socket.emit("get_game_results")
+  }
+  onGameResult(cb: (data: any) => any) {
+    socket.on("game_results", cb)
+  }
+  onGameResultError(cb: (data: any) => any) {
+    socket.on("results_error", cb)
   }
 
   get raw() {
@@ -141,7 +198,7 @@ interface Cooldowns {
   boost: number;
 }
 
-interface PlayerData {
+export interface PlayerData {
   x: number;
   y: number;
   mass: number;

@@ -7,7 +7,7 @@ interface IPopUpWrapper {
 
 const PopUpWrapper: React.FC<IPopUpWrapper> = ({ onClose, children }) => {
   return (
-    <div className="fixed top-0 left-0 w-full h-screen flex justify-center items-center">
+    <div className="fixed top-0 left-0 w-full h-screen flex justify-center items-center z-50">
       <div className="absolute top-0 left-0 w-full h-screen backdrop-blur-sm bg-black/50" />
       <div className="border border-gray-200 rounded-xl p-10 bg-gray-200 relative">
         <div className="absolute top-4 right-4 w-6 h-6 flex justify-center items-center cursor-pointer"

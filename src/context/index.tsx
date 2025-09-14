@@ -25,8 +25,10 @@ export interface IWSData {
 }
 
 export interface IGameData {
-  time_to_next_shrink: string;
-  mass: number;
+  boost: number
+  shield: number
+  teleport: number
+  availableForUse: number
 }
 
 export const UserContext = createContext();
@@ -40,7 +42,9 @@ const UserProvider: React.FC<IUserProvider> = ({ children }) => {
     players: [],
     roomData: null
   })
-  const [gameData, setGameData] = useState<IGameData | {}>({})
+  const [gameData, setGameData] = useState<IGameData | {}>({
+    boost: 0, shield: 0, teleport: 0, availableForUse: 5
+  })
 
   const [accessToken, setAccessToken] = useState<string>("")
 
