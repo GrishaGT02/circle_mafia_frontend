@@ -10,7 +10,7 @@ import { UserContext } from "../../../context";
 
 
 const Index: React.FC = () => {
-  const { isAuth } = useContext(UserContext);
+  const { isAuth } = useContext(UserContext as any) as any;
 
   React.useEffect(() => { console.log('isAuth', isAuth) }, [])
 
@@ -70,9 +70,13 @@ const Index: React.FC = () => {
               Connect  wallet
             </RedButton>
             <div className="flex gap-6 items-center">
-              <SocialButton onClick={() => { }} type="telegram" />
-              <SocialButton onClick={() => { }} type="x" />
-              <SocialButton onClick={() => { }} type="discord" />
+              <SocialButton
+                onClick={() => {
+                  const tgUrl = (import.meta as any).env?.VITE_TELEGRAM_URL || "https://t.me/";
+                  window.open(tgUrl as string, "_blank");
+                }}
+                type="telegram"
+              />
             </div>
           </div>
         </main>
