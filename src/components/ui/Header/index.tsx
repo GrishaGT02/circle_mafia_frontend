@@ -15,26 +15,52 @@ const Header: React.FC<IHeader> = ({ openHowToPlay, needLogo = false }) => {
   const [gameCount, setGameCount] = React.useState(0)
 
   useEffect(() => {
-    const interval = setInterval(async () => {
+    let interval: ReturnType<typeof setInterval> | null = null;
+    let stopped = false;
+
+    const tick = async () => {
+      if (stopped || document.hidden) return;
       const l = await Scripts.pingServer();
-      if (l !== null) {
-        setLatency(l);
-      }
+      if (l !== null) setLatency(l);
       const pc = await UserService.getPlayersCount();
       if (pc) {
-        // Делаем "живее" — добавляем небольшой рандом
         const variation = Math.floor(Math.random() * 6) - 3; // от -3 до +2
         let fakePc = pc + variation;
-
-        // Не даём уйти в отрицательные значения
         if (fakePc < 0) fakePc = 0;
-
         setPlayersCount(fakePc);
         setGameCount(Math.ceil(fakePc / 7));
       }
-    }, 2500);
+    };
 
-    return () => clearInterval(interval);
+    const startPolling = () => {
+      if (interval) return;
+      // реже в простое, первый тик отложим чтобы не мешать первому рендеру
+      interval = setInterval(tick, 2500);
+      // стартовый вызов после небольшой задержки/idle
+      const start = () => setTimeout(tick, 1200);
+      // requestIdleCallback может отсутствовать в некоторых браузерах
+      (window as any).requestIdleCallback ? (window as any).requestIdleCallback(start) : start();
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (interval) {
+          clearInterval(interval);
+          interval = null;
+        }
+      } else {
+        startPolling();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    startPolling();
+
+    return () => {
+      stopped = true;
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (interval) clearInterval(interval);
+    };
   }, []);
 
   return (

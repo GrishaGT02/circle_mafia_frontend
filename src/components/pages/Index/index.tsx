@@ -4,8 +4,8 @@ import Header from "../../ui/Header";
 import RedButton from "../../ui/RedButton";
 import SocialButton from "../../ui/SocialButton";
 import Footer from "../../ui/Footer";
-import PopUpConnectWallet from "../../ui/PopUpConnectWallet";
-import PopUpHowToPlay from "../../ui/PopUpHowToPlay";
+const PopUpConnectWallet = React.lazy(() => import("../../ui/PopUpConnectWallet"));
+const PopUpHowToPlay = React.lazy(() => import("../../ui/PopUpHowToPlay"));
 import { UserContext } from "../../../context";
 
 
@@ -82,8 +82,10 @@ const Index: React.FC = () => {
         </main>
         <Footer />
       </div>
-      {connectIsOpen && <PopUpConnectWallet onClose={closeConnect} />}
-      {howToPlayIsOpen && <PopUpHowToPlay onClose={closeHowToPlay} />}
+      <React.Suspense fallback={null}>
+        {connectIsOpen && <PopUpConnectWallet onClose={closeConnect} />}
+        {howToPlayIsOpen && <PopUpHowToPlay onClose={closeHowToPlay} />}
+      </React.Suspense>
     </Background>
   );
 };
