@@ -1,10 +1,12 @@
 import React from "react";
 import PopUpWrapper from "../PopUpWrapper";
 import QRExample from "../../../assets/QRExample.webp"
+import QRCode from "react-qr-code";
 // import { useNavigate } from "react-router-dom";
 // import UserService from "../../../services/users";
 // import { UserContext } from "../../../context";
 import TronLinkService from "../../../services/tronLink";
+import WalletConnectTronService from "../../../services/walletconnectTron";
 import Scripts from "../../../scripts";
 
 interface IPopUpConnectWallet {
@@ -16,6 +18,11 @@ const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
 
   const [isQR, setIsQR] = React.useState<boolean>(true)
   const [isDesktop, setIsDesktop] = React.useState<boolean>(false)
+  // WalletConnect state
+  const [qrUri, setQrUri] = React.useState<string>("");
+  const [wcAddress, setWcAddress] = React.useState<string>("");
+  const [wcError, setWcError] = React.useState<string>("");
+  const abortRef = React.useRef<AbortController | null>(null);
   // Раздельные статусы по каждому кошельку
   const [walletStatuses, setWalletStatuses] = React.useState<Record<string, string>>({});
   const setStatus = React.useCallback((key: string, status: string) => {
@@ -90,6 +97,8 @@ const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
   const openQR = (): void => {
     setIsQR(true)
     setIsDesktop(false)
+    // Автозапуск WalletConnect при открытии вкладки QR
+    if (!qrUri && !wcAddress) void startWalletConnect();
   }
 
   const openDesktop = (): void => {
@@ -104,6 +113,32 @@ const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
     setStatus(key, "Opening...");
     openWallet(key);
   }
+
+  // Запуск WalletConnect QR-флоу
+  const startWalletConnect = React.useCallback(async () => {
+    try {
+      setWcError("");
+      setWcAddress("");
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const svc = WalletConnectTronService.get();
+      const { address } = await svc.connect((uri) => setQrUri(uri), controller.signal);
+      setWcAddress(address);
+      setStatus("tronlink", `Connected: ${Scripts.shortTron(address)}`);
+    } catch (e: unknown) {
+      const msg = (e instanceof Error && e.message) ? e.message : "WalletConnect error";
+      setWcError(msg);
+    } finally {
+      abortRef.current = null;
+    }
+  }, [setStatus]);
+
+  // Очистка при закрытии попапа
+  React.useEffect(() => {
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+    };
+  }, []);
 
   return (
     <PopUpWrapper onClose={onClose}>
@@ -131,13 +166,46 @@ const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
         {isQR && (
           <div className="w-full flex flex-col items-center gap-6">
             <span className="text-center font-montserrat text-xs text-gray-100">Scan QR-code with a WalletConnect-compatible wallet</span>
-            <div className="w-[230px] h-[230px] rounded-lg bg-cover bg-no-repeat"
-              style={{ backgroundImage: `url(${QRExample})` }}
-            >
+            {wcAddress ? (
+              <div className="w-full flex flex-col items-center gap-2">
+                <span className="text-center font-montserrat text-sm text-green-500">Connected</span>
+                <span className="text-center font-montserrat text-xs text-gray-200">{wcAddress}</span>
+              </div>
+            ) : (
+              <div className="w-[230px] h-[230px] rounded-lg bg-black/20 flex items-center justify-center p-2">
+                {qrUri ? (
+                  <QRCode value={qrUri} size={210} style={{ height: "210px", width: "210px" }} />
+                ) : (
+                  <div className="w-full h-full rounded-lg bg-cover bg-no-repeat" style={{ backgroundImage: `url(${QRExample})` }} />
+                )}
+              </div>
+            )}
+            {wcError && (
+              <span className="text-center font-montserrat text-xs text-red-500">{wcError}</span>
+            )}
+            <div className="w-full flex items-center gap-4">
+              <button
+                className="w-full cursor-pointer"
+                onClick={async () => {
+                  if (qrUri) await navigator.clipboard.writeText(qrUri);
+                }}
+              >
+                <span className="text-center font-montserrat text-xs text-red-500">Copy to clipboard</span>
+              </button>
+              <button
+                className="w-full cursor-pointer"
+                onClick={() => {
+                  if (abortRef.current) abortRef.current.abort();
+                  setQrUri("");
+                  setWcAddress("");
+                  setWcError("");
+                  void startWalletConnect();
+                }}
+              >
+                <span className="text-center font-montserrat text-xs text-gray-300">Refresh</span>
+              </button>
             </div>
-            <button className="w-full cursor-pointer">
-              <span className="text-center font-montserrat text-xs text-red-500">Copy to clipboard</span>
-            </button>
+            <span className="text-[10px] text-gray-400 text-center">Requires VITE_WC_PROJECT_ID to be set</span>
           </div>
         )}
         {isDesktop && (
