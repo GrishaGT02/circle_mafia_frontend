@@ -11,7 +11,7 @@ class ApiService {
 
     this.api.interceptors.request.use(
       async (config) => {
-        let accessToken = localStorage.getItem("accessToken");
+        const accessToken = localStorage.getItem("accessToken");
         if (accessToken) {
           config.headers.Authorization = `Bearer ${accessToken}`;
         }

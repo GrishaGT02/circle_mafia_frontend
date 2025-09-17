@@ -33,11 +33,11 @@ export class WSClient {
     socket.disconnect();
   }
 
-  onDisconnected(cb: () => any) {
+  onDisconnected(cb: () => void) {
     socket.on("disconnected", cb);
   }
 
-  onError(cb: (data: { message: string }) => any) {
+  onError(cb: (data: { message: string }) => void) {
     socket.on("error", cb)
   }
 
@@ -80,11 +80,11 @@ export class WSClient {
     })
   }
 
-  onJoinRoom(cb: (data: { players: string[], room_id: string, message: string, time_to_start: number | null }) => any) {
+  onJoinRoom(cb: (data: { players: { username: string; user_id: string }[]; room_id: string; message: string; time_to_start: number | null }) => void) {
     socket.on("joined_room", cb)
   }
 
-  onPlayerJoined(cb: (data: { players: string[], room_id: string }) => any) {
+  onPlayerJoined(cb: (data: { players: { username: string; user_id: string }[]; room_id: string }) => void) {
     socket.on("player_joined", cb)
   }
 
@@ -92,20 +92,20 @@ export class WSClient {
     socket.emit("start_game", { room_id: roomID })
   }
 
-  onStartGame(cb: (data: { room_id: string }) => any) {
+  onStartGame(cb: (data: { room_id: string }) => void) {
     socket.on("game_started", cb)
   }
 
-  onGameState(cb: (data: IGameState) => any) {
+  onGameState(cb: (data: IGameState) => void) {
     socket.on("game_state", cb)
   }
 
-  offGameState(cb: (data: IGameState) => any) {
+  offGameState(cb: (data: IGameState) => void) {
     socket.off("game_state", cb);
   }
 
 
-  onGameStarted(cb: (data: { time_to_start: number }) => any) {
+  onGameStarted(cb: (data: { time_to_start: number }) => void) {
     socket.on("game_started", cb)
   }
 
@@ -125,10 +125,10 @@ export class WSClient {
   getLeaderboard() {
     socket.emit("get_leaderboard")
   }
-  onLeaderboardError(cb: (data: { message: string }) => any) {
+  onLeaderboardError(cb: (data: { message: string }) => void) {
     socket.on("leaderboard_error", cb)
   }
-  onLeaderboard(cb: (data: any) => any) {
+  onLeaderboard(cb: (data: unknown) => void) {
     socket.on("leaderboard", cb)
   }
 
@@ -136,10 +136,10 @@ export class WSClient {
     // - skill_type: тип навыка ("teleport", "shield", "boost")
     socket.emit("activate_skill", { skill_type: skillType })
   }
-  onSkillActivated(cb: (data: any) => any) {
+  onSkillActivated(cb: (data: unknown) => void) {
     socket.on("skill_activated", cb)
   }
-  onSkillError(cb: (data: any) => any) {
+  onSkillError(cb: (data: unknown) => void) {
     socket.on("skill_error", cb)
   }
 
@@ -148,20 +148,20 @@ export class WSClient {
     socket.emit("exit_game", { exit_type })
   }
 
-  onFinished(cb: (data: any) => any) {
+  onFinished(cb: (data: unknown) => void) {
     socket.on("finished", cb)
   }
-  onPhaseChanged(cb: (data: any) => any) {
+  onPhaseChanged(cb: (data: unknown) => void) {
     socket.on("phase_changed", cb)
   }
 
   getGameResult() {
     socket.emit("get_game_results")
   }
-  onGameResult(cb: (data: any) => any) {
+  onGameResult(cb: (data: unknown) => void) {
     socket.on("game_results", cb)
   }
-  onGameResultError(cb: (data: any) => any) {
+  onGameResultError(cb: (data: unknown) => void) {
     socket.on("results_error", cb)
   }
 

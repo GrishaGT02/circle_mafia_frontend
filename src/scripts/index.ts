@@ -29,7 +29,7 @@ export default class Scripts {
       const end = performance.now();
       const latency = end - start;
       return parseFloat(latency.toFixed(2));
-    } catch (err) {
+    } catch {
       return null; // сервер сдох/недоступен
     }
   }

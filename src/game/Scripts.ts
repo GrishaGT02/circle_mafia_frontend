@@ -295,7 +295,7 @@ export const movePlayer = (
   if (!gameIsInit) return;
   if (!gameState) return;
 
-  let myPlayer = getLocalPlayer(gameState, user_id)
+  const myPlayer = getLocalPlayer(gameState, user_id)
   if (!myPlayer) return;
 
   // считаем вектор "от центра к мышке"
@@ -317,8 +317,8 @@ export const movePlayer = (
   const speed = 2;
 
   // новые координаты
-  const newX = myPlayer.x + nx * speed;
-  const newY = myPlayer.y + ny * speed;
+  // const newX = myPlayer.x + nx * speed;
+  // const newY = myPlayer.y + ny * speed;
 
   // шлём на сервер (или обновляем локально для теста)
   wsc.move(nx * speed, ny * speed)

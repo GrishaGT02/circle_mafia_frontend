@@ -5,7 +5,7 @@ import Scripts from "../../../scripts";
 import UserService from "../../../services/users";
 
 interface IHeader {
-  openHowToPlay?: () => any;
+  openHowToPlay?: () => void;
   needLogo?: boolean
 }
 
@@ -37,9 +37,14 @@ const Header: React.FC<IHeader> = ({ openHowToPlay, needLogo = false }) => {
       // реже в простое, первый тик отложим чтобы не мешать первому рендеру
       interval = setInterval(tick, 2500);
       // стартовый вызов после небольшой задержки/idle
-      const start = () => setTimeout(tick, 1200);
+      const start = () => { setTimeout(tick, 1200); };
       // requestIdleCallback может отсутствовать в некоторых браузерах
-      (window as any).requestIdleCallback ? (window as any).requestIdleCallback(start) : start();
+      const ric = (window as unknown as { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback;
+      if (typeof ric === 'function') {
+        ric(start);
+      } else {
+        start();
+      }
     };
 
     const onVisibility = () => {

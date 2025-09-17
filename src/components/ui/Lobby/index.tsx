@@ -1,7 +1,7 @@
-import React, { useContext } from "react";
+import React from "react";
 import TestUserImage from "../../../assets/image.png"
 import type { WSClient } from "../../../services/wsClient";
-import { UserContext } from "../../../context";
+import { useUserContext } from "../../../context";
 import { useNavigate } from "react-router-dom";
 
 // const secondsSince = (isoDate: string): number => {
@@ -10,34 +10,31 @@ import { useNavigate } from "react-router-dom";
 //   return Math.floor((now - past) / 1000);
 // };
 
-const secondsSince = (isoDate: string): number => {
-  const utcDate = new Date(isoDate + "Z"); // Принудительно UTC
-  const now = new Date(); // локальное время
-  const diffSeconds = Math.floor((now.getTime() - utcDate.getTime()) / 1000);
-  return diffSeconds;
-};
+// const secondsSince = (isoDate: string): number => {
+//   const utcDate = new Date(isoDate + "Z");
+//   const now = new Date();
+//   return Math.floor((now.getTime() - utcDate.getTime()) / 1000);
+// };
 
 interface ILobby {
-  initGame: () => any;
+  initGame: () => void;
   wsc: WSClient
 }
 
-interface IPlauer {
-  nickname: string;
-}
+// interface IPlayer { nickname: string }
 
 const Lobby: React.FC<ILobby> = ({ initGame, wsc }) => {
   const navigate = useNavigate()
-  const { wsData, setwsData, userData } = useContext(UserContext)
+  const { wsData, setwsData } = useUserContext()
 
   const [searchDuration, setSearchDuration] = React.useState<string>("00:30")
   const [seconds, setSeconds] = React.useState<number>(30)
   const [secondsIsNeeded, setSecondsIsNeeded] = React.useState<boolean>(false)
 
   React.useEffect(() => {
-    wsc.onPlayerJoined((data: { players: string[], room_id: string }) => {
+    wsc.onPlayerJoined((data) => {
       console.log("Присоенденился игрок", data)
-      setwsData(wsd => ({ ...wsd, players: data.players }))
+      setwsData((wsd) => ({ ...wsd, players: data.players }))
     })
 
     if (wsData.time_to_start !== null) {
@@ -56,7 +53,7 @@ const Lobby: React.FC<ILobby> = ({ initGame, wsc }) => {
         initGame()
       }, data.time_to_start * 1000)
     })
-  }, [])
+  }, [initGame, setwsData, wsData.time_to_start, wsc])
 
 
 
@@ -95,7 +92,7 @@ const Lobby: React.FC<ILobby> = ({ initGame, wsc }) => {
     if (seconds <= -5 && secondsIsNeeded) {
       navigate('/home')
     }
-  }, [seconds])
+  }, [seconds, secondsIsNeeded, navigate])
 
   const columns = 5;
   const rows = 10;

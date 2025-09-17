@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 
 interface IPopUpExit {
   wsc: WSClient;
-  onClose: () => any;
+  onClose: () => void;
 }
 
 const PopUpExit: React.FC<IPopUpExit> = ({ wsc, onClose }) => {

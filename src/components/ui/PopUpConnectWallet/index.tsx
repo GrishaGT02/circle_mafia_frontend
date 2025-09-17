@@ -8,7 +8,7 @@ import TronLinkService from "../../../services/tronLink";
 import Scripts from "../../../scripts";
 
 interface IPopUpConnectWallet {
-  onClose: () => any
+  onClose: () => void
 }
 
 const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
@@ -21,38 +21,37 @@ const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
   const setStatus = React.useCallback((key: string, status: string) => {
     setWalletStatuses(prev => ({ ...prev, [key]: status }));
   }, []);
-  const [showTronLinkInstall, _setShowTronLinkInstall] = React.useState(false);
+  const [showTronLinkInstall] = React.useState(false);
 
   // Конфигурация ссылок/deeplink по кошелькам (переопределяется через env при необходимости)
-  const env = (import.meta as any).env || {};
   const walletLinks: Record<string, { desktop: string; mobile?: string; mobileAction?: () => void } > = {
     tronlink: {
-      desktop: env.VITE_TRONLINK_DESKTOP_URL || "https://tronlink.org/",
+      desktop: import.meta.env.VITE_TRONLINK_DESKTOP_URL || "https://tronlink.org/",
       mobileAction: () => TronLinkService.redirectToMobileApp(),
     },
     solflare: {
-      desktop: env.VITE_SOLFLARE_DESKTOP_URL || "https://solflare.com/",
-      mobile: env.VITE_SOLFLARE_MOBILE_DEEPLINK || "solflare://",
+      desktop: import.meta.env.VITE_SOLFLARE_DESKTOP_URL || "https://solflare.com/",
+      mobile: import.meta.env.VITE_SOLFLARE_MOBILE_DEEPLINK || "solflare://",
     },
     phantom: {
-      desktop: env.VITE_PHANTOM_DESKTOP_URL || "https://phantom.app/",
-      mobile: env.VITE_PHANTOM_MOBILE_DEEPLINK || "phantom://",
+      desktop: import.meta.env.VITE_PHANTOM_DESKTOP_URL || "https://phantom.app/",
+      mobile: import.meta.env.VITE_PHANTOM_MOBILE_DEEPLINK || "phantom://",
     },
     ledger: {
-      desktop: env.VITE_LEDGER_DESKTOP_URL || "https://www.ledger.com/ledger-live",
-      mobile: env.VITE_LEDGER_MOBILE_DEEPLINK || "ledgerlive://",
+      desktop: import.meta.env.VITE_LEDGER_DESKTOP_URL || "https://www.ledger.com/ledger-live",
+      mobile: import.meta.env.VITE_LEDGER_MOBILE_DEEPLINK || "ledgerlive://",
     },
     torus: {
-      desktop: env.VITE_TORUS_DESKTOP_URL || "https://app.tor.us/",
-      mobile: env.VITE_TORUS_MOBILE_DEEPLINK || "https://app.tor.us/",
+      desktop: import.meta.env.VITE_TORUS_DESKTOP_URL || "https://app.tor.us/",
+      mobile: import.meta.env.VITE_TORUS_MOBILE_DEEPLINK || "https://app.tor.us/",
     },
     solog: {
-      desktop: env.VITE_SOLOG_DESKTOP_URL || "https://www.sologenic.com/",
-      mobile: env.VITE_SOLOG_MOBILE_DEEPLINK || "https://www.sologenic.com/",
+      desktop: import.meta.env.VITE_SOLOG_DESKTOP_URL || "https://www.sologenic.com/",
+      mobile: import.meta.env.VITE_SOLOG_MOBILE_DEEPLINK || "https://www.sologenic.com/",
     },
     safepal: {
-      desktop: env.VITE_SAFEPAL_DESKTOP_URL || "https://www.safepal.com/",
-      mobile: env.VITE_SAFEPAL_MOBILE_DEEPLINK || "safepal://",
+      desktop: import.meta.env.VITE_SAFEPAL_DESKTOP_URL || "https://www.safepal.com/",
+      mobile: import.meta.env.VITE_SAFEPAL_MOBILE_DEEPLINK || "safepal://",
     },
   };
 
@@ -88,12 +87,12 @@ const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
     openExternal(cfg.desktop, true);
   };
 
-  const openQR = (): any => {
+  const openQR = (): void => {
     setIsQR(true)
     setIsDesktop(false)
   }
 
-  const openDesktop = (): any => {
+  const openDesktop = (): void => {
     setIsDesktop(true)
     setIsQR(false)
   }

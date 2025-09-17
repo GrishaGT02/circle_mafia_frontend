@@ -1,8 +1,8 @@
-import React, { useContext } from "react";
-import { data, useNavigate } from "react-router-dom";
+import React from "react";
+import { useNavigate } from "react-router-dom";
 import RedButton from "../RedButton";
 import { WSClient, type IRoom } from "../../../services/wsClient";
-import { UserContext } from "../../../context";
+import { useUserContext } from "../../../context";
 
 
 const getOldestRoom = (rooms: IRoom[]): IRoom => {
@@ -29,13 +29,13 @@ const filterRecentRooms = (rooms: IRoom[]): IRoom[] => {
 };
 
 interface IGameSearch {
-  initLobby: () => any
+  initLobby: () => void
   wsc: WSClient
 }
 
 const GameSearch: React.FC<IGameSearch> = ({ initLobby, wsc }) => {
   const navigate = useNavigate()
-  const { userData, wsData, setwsData } = useContext(UserContext)
+  const { wsData, setwsData } = useUserContext()
 
   const [searchDuration, setSearchDuration] = React.useState<string>("00:00")
   const [seconds, setSeconds] = React.useState<number>(0)
@@ -77,7 +77,7 @@ const GameSearch: React.FC<IGameSearch> = ({ initLobby, wsc }) => {
     wsc.onError(error => console.log('Error', error))
     wsc.onJoinRoom(data => {
       console.log("Присуенденился к комнате", data)
-      setwsData(wsd => ({
+      setwsData((wsd) => ({
         ...wsd,
         currentRoom: data.room_id,
         players: data.players,
@@ -85,13 +85,13 @@ const GameSearch: React.FC<IGameSearch> = ({ initLobby, wsc }) => {
       }))
       initLobby()
     })
-  }, [])
+  }, [wsc, initLobby, setwsData])
 
   React.useEffect(() => {
     if (wsData.isAuth) {
       wsc.getRooms()
     }
-  }, [wsData.isAuth])
+  }, [wsData.isAuth, wsc])
 
   React.useEffect(() => {
     if (hasRequestedGetRooms.current) {
@@ -105,12 +105,12 @@ const GameSearch: React.FC<IGameSearch> = ({ initLobby, wsc }) => {
         console.log("Неавторизован")
       }
     }
-  }, [rooms, wsData.isAuth])
+  }, [rooms, wsData.isAuth, wsc])
 
   const acceptGameHandler = () => {
     const oldestRoom = getOldestRoom(rooms)
     console.log("oldest", oldestRoom?.room_id)
-    setwsData(wsd => ({
+    setwsData((wsd) => ({
       ...wsd,
       roomData: oldestRoom
     }))

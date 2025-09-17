@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import React from "react";
 import Background from "../../ui/Background";
 import Header from "../../ui/Header";
 import RedButton from "../../ui/RedButton";
@@ -6,13 +6,11 @@ import SocialButton from "../../ui/SocialButton";
 import Footer from "../../ui/Footer";
 const PopUpConnectWallet = React.lazy(() => import("../../ui/PopUpConnectWallet"));
 const PopUpHowToPlay = React.lazy(() => import("../../ui/PopUpHowToPlay"));
-import { UserContext } from "../../../context";
+// import { UserContext } from "../../../context";
 
 
 const Index: React.FC = () => {
-  const { isAuth } = useContext(UserContext as any) as any;
-
-  React.useEffect(() => { console.log('isAuth', isAuth) }, [])
+  // const { isAuth } = useContext(UserContext); // не используется на странице
 
 
   const [connectIsOpen, setConnectIsOpen] = React.useState<boolean>(false)
@@ -72,8 +70,8 @@ const Index: React.FC = () => {
             <div className="flex gap-6 items-center">
               <SocialButton
                 onClick={() => {
-                  const tgUrl = (import.meta as any).env?.VITE_TELEGRAM_URL || "https://t.me/";
-                  window.open(tgUrl as string, "_blank");
+                  const tgUrl = import.meta.env.VITE_TELEGRAM_URL || "https://t.me/";
+                  window.open(tgUrl, "_blank");
                 }}
                 type="telegram"
               />

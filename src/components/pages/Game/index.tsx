@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import React from "react";
 import Background from "../../ui/Background";
 import Header from "../../ui/Header";
 import PopUpHowToPlay from "../../ui/PopUpHowToPlay";
@@ -7,10 +7,10 @@ import GameSearch from "../../ui/GameSearch";
 import Lobby from "../../ui/Lobby";
 import Agario from "../../ui/Agario";
 import wsClient from "../../../services/wsClient";
-import { UserContext } from "../../../context";
+import { useUserContext } from "../../../context";
 
 const Game: React.FC = () => {
-  const { userData, wsData, setwsData } = useContext(UserContext)
+  const { userData, setwsData } = useUserContext()
   const [howToPlayIsOpen, setHowToPlayIsOpen] = React.useState<boolean>(false)
   const [wsc, setWsc] = React.useState(wsClient)
 
@@ -28,9 +28,9 @@ const Game: React.FC = () => {
     setWsc(wsClient)
 
     return () => {
-      wsc.disconnect()
+      wsClient.disconnect()
     }
-  }, [])
+  }, [setwsData])
 
   React.useEffect(() => {
     wsClient.authenticate(userData.user_id)
@@ -48,17 +48,17 @@ const Game: React.FC = () => {
   const [inLobby, setInLobby] = React.useState<boolean>(false)
   const [inGame, setInGame] = React.useState<boolean>(false)
 
-  const initLobby = () => {
+  const initLobby = React.useCallback(() => {
     setInSearch(false)
     setInLobby(true)
     setInGame(false)
-  }
+  }, [])
 
-  const initGame = () => {
+  const initGame = React.useCallback(() => {
     setInSearch(false)
     setInLobby(false)
     setInGame(true)
-  }
+  }, [])
 
 
 

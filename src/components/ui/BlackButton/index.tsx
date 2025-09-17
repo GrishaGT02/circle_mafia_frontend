@@ -4,7 +4,7 @@ import type React from "react";
 interface IBlackButton {
   children: React.ReactElement | React.ReactNode
   ping: string
-  onClick: () => any
+  onClick: () => void
 }
 
 const BlackButton: React.FC<IBlackButton> = ({ ping, onClick, children }) => {

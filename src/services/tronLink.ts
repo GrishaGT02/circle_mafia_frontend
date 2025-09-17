@@ -1,3 +1,15 @@
+type TronWebLike = {
+  defaultAddress?: { base58?: string };
+  trx?: { signMessageV2: (message: string) => Promise<string> };
+};
+
+declare global {
+  interface Window {
+    tronWeb?: TronWebLike;
+    tronLink?: { tronWeb?: TronWebLike; request?: (args: { method: string }) => Promise<void> };
+  }
+}
+
 export default class TronLinkService {
   /**
    * Редирект в мобильное приложение TronLink
@@ -34,22 +46,18 @@ export default class TronLinkService {
    * Получение активного адреса кошелька (desktop)
    */
   static getWalletAddress(): string | undefined {
-    const tronWeb = window.tronWeb || window.tronLink?.tronWeb;
+    const tronWeb: TronWebLike | undefined = window.tronWeb || window.tronLink?.tronWeb;
     return tronWeb?.defaultAddress?.base58;
   }
 
   /**
    * Подписать произвольное сообщение (например nonce)
    */
-  static async signMessage(address: string, message: string): Promise<string> {
-    const tronWeb = window.tronWeb || window.tronLink?.tronWeb;
-
-    try {
-      // signMessageV2 подписывает plain text и возвращает подпись
-      const signed = await tronWeb.trx.signMessageV2(message);
-      return signed;
-    } catch (err) {
-      throw err;
+  static async signMessage(message: string): Promise<string> {
+    const tronWeb: TronWebLike | undefined = window.tronWeb || window.tronLink?.tronWeb;
+    if (!tronWeb?.trx?.signMessageV2) {
+      throw new Error("TronWeb is not available");
     }
+    return tronWeb.trx.signMessageV2(message);
   }
 }

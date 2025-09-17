@@ -2,7 +2,7 @@ import type React from "react";
 import PopUpWrapper from "../PopUpWrapper";
 
 interface IPopUpHowToPlay {
-  onClose: () => any;
+  onClose: () => void;
 }
 
 const PopUpHowToPlay: React.FC<IPopUpHowToPlay> = ({ onClose }) => {

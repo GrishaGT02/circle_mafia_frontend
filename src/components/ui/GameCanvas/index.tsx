@@ -1,6 +1,6 @@
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import type { IGameState, PlayerData, WSClient } from "../../../services/wsClient";
-import { UserContext } from "../../../context";
+import { useUserContext } from "../../../context";
 import { drawBackground, drawBonusZones, drawFood, drawMap, drawPlayers, getLocalPlayer } from "../../../game/Scripts";
 
 interface IGameCanvas {
@@ -8,7 +8,7 @@ interface IGameCanvas {
 }
 
 const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
-  const { userData, gameData, setGameData } = useContext(UserContext);
+  const { userData, setGameData } = useUserContext();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const gameIsInit = useRef<boolean>(false)
@@ -88,7 +88,7 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
       const myPlayer = getLocalPlayer(data, userData.user_id);
 
       if (myPlayer) {
-        setGameData(prev => ({
+        setGameData((prev) => ({
           ...prev,
           boost: myPlayer.cooldowns.boost,
           shield: myPlayer.cooldowns.shield,
