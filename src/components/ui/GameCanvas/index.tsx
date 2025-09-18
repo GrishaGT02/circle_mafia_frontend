@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useCallback, useMemo } from "react";
 import type { IGameState, PlayerData, WSClient } from "../../../services/wsClient";
 import { useUserContext } from "../../../context";
 import { drawBackground, drawBonusZones, drawFood, drawMap, drawPlayers, getLocalPlayer } from "../../../game/Scripts";
@@ -7,66 +7,93 @@ interface IGameCanvas {
   wsc: WSClient;
 }
 
+// Константы для оптимизации производительности
+const CONSTANTS = {
+  BASE_SCALE: 5,
+  SCALE_FACTOR: 0.02,
+  SMOOTHING_FACTOR: 0.05, // Уменьшено для более плавного масштабирования
+  MOVEMENT_SPEED: 1,
+  INTERPOLATION_FACTOR: 0.1,
+  TARGET_FPS: 60,
+  FRAME_TIME: 1000 / 60, // 16.67ms для 60 FPS
+} as const;
+
 const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
   const { userData, setGameData } = useUserContext();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
-  const gameIsInit = useRef<boolean>(false)
+  const gameIsInit = useRef<boolean>(false);
 
-  const baseScale = 5;
-  const scaleFactor = 0.02;
-  const scale = useRef(5);
-  const targetScale = useRef(5);
+  // Состояние камеры и масштабирования
+  const scale = useRef<number>(CONSTANTS.BASE_SCALE);
+  const targetScale = useRef<number>(CONSTANTS.BASE_SCALE);
 
+  // Управление мышью
   const mouse = useRef({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
 
-  // const [gameState, setGameState] = useState<IGameState | null>(null);
+  // Игровое состояние
   const gameStateRef = useRef<IGameState | null>(null);
-
-  // локальное состояние игрока для client-side prediction
   const localPlayerRef = useRef<PlayerData | null>(null);
   const smoothedPlayersRef = useRef<Record<string, { x: number; y: number; r: number }>>({});
 
-  const handleMouseMove = (e: MouseEvent) => {
+  // Управление производительностью
+  const lastFrameTime = useRef(0);
+  const frameCount = useRef(0);
+  const lastFpsUpdate = useRef(0);
+  const isTabVisible = useRef(true);
+
+  // Мемоизированный обработчик движения мыши
+  const handleMouseMove = useCallback((e: MouseEvent) => {
     mouse.current.x = e.clientX;
     mouse.current.y = e.clientY;
-  };
+  }, []);
+
+  // Оптимизированная обработка видимости вкладки для экономии ресурсов
+  const handleVisibilityChange = useCallback(() => {
+    isTabVisible.current = !document.hidden;
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { 
+      alpha: false, // Отключаем альфа-канал для лучшей производительности
+      desynchronized: true // Асинхронная отрисовка для уменьшения задержек
+    });
     if (!ctx) return;
     ctxRef.current = ctx;
 
-    window.addEventListener("mousemove", handleMouseMove);
+    // Добавляем passive listener для лучшей производительности
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
-    // сервер присылает состояние
+    // Оптимизированный обработчик состояния игры
     const handleState = (data: IGameState) => {
       if (!gameIsInit.current) {
-        console.log(data)
-        gameIsInit.current = true
+        console.log("Game initialized:", data);
+        gameIsInit.current = true;
       }
-      // setGameState(data);
+      
       gameStateRef.current = data;
-      console.log(data.game_phase.phase)
 
+      // Инициализация локального игрока
       if (!localPlayerRef.current) {
         const myPlayer = getLocalPlayer(data, userData.user_id);
         if (myPlayer) {
-          localPlayerRef.current = { ...myPlayer }
+          localPlayerRef.current = { ...myPlayer };
         }
       } else {
+        // Сглаживание позиции игрока для компенсации сетевых задержек
         const serverPlayer = getLocalPlayer(data, userData.user_id);
         if (serverPlayer) {
-          localPlayerRef.current.x += (serverPlayer.x - localPlayerRef.current.x) * 0.1
-          localPlayerRef.current.y += (serverPlayer.y - localPlayerRef.current.y) * 0.1
-          localPlayerRef.current.mass += (serverPlayer.mass - localPlayerRef.current.mass) * 0.1
+          localPlayerRef.current.x += (serverPlayer.x - localPlayerRef.current.x) * CONSTANTS.INTERPOLATION_FACTOR;
+          localPlayerRef.current.y += (serverPlayer.y - localPlayerRef.current.y) * CONSTANTS.INTERPOLATION_FACTOR;
+          localPlayerRef.current.mass += (serverPlayer.mass - localPlayerRef.current.mass) * CONSTANTS.INTERPOLATION_FACTOR;
         }
       }
 
-      // сглаживание для соперников
+      // Оптимизированное сглаживание соперников
       if (data.players) {
         for (const obj of data.players) {
           const [id, pdata] = Object.entries(obj)[0];
@@ -75,18 +102,17 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
           const p = pdata as PlayerData;
           const sp = smoothedPlayersRef.current[id] ?? { x: p.x, y: p.y, r: p.mass };
 
-          const targetRadius = p.mass;
-
-          sp.r += (targetRadius - sp.r) * 0.1;
-          sp.x += (p.x - sp.x) * 0.1;
-          sp.y += (p.y - sp.y) * 0.1;
+          // Применяем интерполяцию для плавности
+          sp.r += (p.mass - sp.r) * CONSTANTS.INTERPOLATION_FACTOR;
+          sp.x += (p.x - sp.x) * CONSTANTS.INTERPOLATION_FACTOR;
+          sp.y += (p.y - sp.y) * CONSTANTS.INTERPOLATION_FACTOR;
 
           smoothedPlayersRef.current[id] = sp;
         }
       }
 
+      // Обновление состояния игрока и интерфейса
       const myPlayer = getLocalPlayer(data, userData.user_id);
-
       if (myPlayer) {
         setGameData((prev) => ({
           ...prev,
@@ -95,77 +121,90 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
           teleport: myPlayer.cooldowns.teleport,
         }));
 
-        targetScale.current = baseScale / (1 + scaleFactor * myPlayer.mass);
+        // Плавное изменение масштаба
+        targetScale.current = CONSTANTS.BASE_SCALE / (1 + CONSTANTS.SCALE_FACTOR * myPlayer.mass);
       }
     };
-    wsc.onGameState(handleState)
+
+    wsc.onGameState(handleState);
 
     return () => {
       wsc.offGameState(handleState);
       window.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, []);
+  }, [wsc, userData.user_id, setGameData, handleMouseMove, handleVisibilityChange]);
 
+  // Оптимизированная игровая петля с контролем FPS
   useEffect(() => {
     let frameId: number;
 
-    const loop = () => {
+    const loop = (currentTime: number) => {
       const ctx = ctxRef.current;
       if (!ctx || !gameStateRef.current || !localPlayerRef.current) {
-        console.log(
-          !ctx, !gameStateRef.current, !localPlayerRef.current
-        )
         frameId = requestAnimationFrame(loop);
         return;
       }
 
-      scale.current += (targetScale.current - scale.current) * 0.05;
+      // Пропускаем кадры если вкладка не активна (экономим ресурсы)
+      if (!isTabVisible.current) {
+        frameId = requestAnimationFrame(loop);
+        return;
+      }
 
-      // ======= Движение игрока локально =======
+      // Ограничение FPS для экономии CPU/GPU
+      const deltaTime = currentTime - lastFrameTime.current;
+      if (deltaTime < CONSTANTS.FRAME_TIME) {
+        frameId = requestAnimationFrame(loop);
+        return;
+      }
+
+      lastFrameTime.current = currentTime;
+
+      // Плавное изменение масштаба
+      scale.current += (targetScale.current - scale.current) * CONSTANTS.SMOOTHING_FACTOR;
+
+      // === Оптимизированное движение игрока ===
       const centerX = window.innerWidth / 2;
       const centerY = window.innerHeight / 2;
 
       const dx = mouse.current.x - centerX;
       const dy = mouse.current.y - centerY;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist > 0) {
+      
+      if (dist > 1) { // Минимальный порог для избежания дрожания
         const nx = dx / dist;
         const ny = dy / dist;
 
-        const speed = 1;
+        localPlayerRef.current.x += nx * CONSTANTS.MOVEMENT_SPEED;
+        localPlayerRef.current.y += ny * CONSTANTS.MOVEMENT_SPEED;
 
-        localPlayerRef.current.x += nx * speed;
-        localPlayerRef.current.y += ny * speed;
+        // Ограничения карты
+        const mapRadius = gameStateRef.current.map_info.radius;
+        localPlayerRef.current.x = Math.max(0, Math.min(mapRadius, localPlayerRef.current.x));
+        localPlayerRef.current.y = Math.max(0, Math.min(mapRadius, localPlayerRef.current.y));
 
-        if (localPlayerRef.current.x > gameStateRef.current.map_info.radius) {
-          localPlayerRef.current.x = gameStateRef.current.map_info.radius
-        } else if (localPlayerRef.current.x < 0) {
-          localPlayerRef.current.x = 0
-        }
-
-        if (localPlayerRef.current.y > gameStateRef.current.map_info.radius) {
-          localPlayerRef.current.y = gameStateRef.current.map_info.radius
-        } else if (localPlayerRef.current.y < 0) {
-          localPlayerRef.current.y = 0
-        }
-
-        wsc.move(nx * speed, ny * speed); // шлём серверу
+        wsc.move(nx * CONSTANTS.MOVEMENT_SPEED, ny * CONSTANTS.MOVEMENT_SPEED);
       }
 
-      // ===== рендер =====
+      // === Оптимизированный рендеринг ===
       const { width, height } = ctx.canvas;
-      ctx.clearRect(0, 0, width, height);
+      
+      // Очищаем канвас с оптимизацией
+      ctx.fillStyle = "#111";
+      ctx.fillRect(0, 0, width, height);
 
-      // камера всегда на игроке
+      // Позиционирование камеры
       const cameraX = localPlayerRef.current.x - width / (2 * scale.current);
       const cameraY = localPlayerRef.current.y - height / (2 * scale.current);
 
+      // Рендерим слои в оптимальном порядке
       drawBackground(ctx, width, height, cameraX, cameraY, scale.current);
       drawMap(ctx, gameStateRef.current, cameraX, cameraY, scale.current);
-      drawBonusZones(ctx, gameStateRef.current, cameraX, cameraY, scale.current)
+      drawBonusZones(ctx, gameStateRef.current, cameraX, cameraY, scale.current);
       drawFood(ctx, gameStateRef.current, cameraX, cameraY, scale.current);
 
-      // обновляем позицию локального игрока в gameStateRef
+      // Синхронизация локального игрока с состоянием
       if (gameStateRef.current && localPlayerRef.current) {
         const me = getLocalPlayer(gameStateRef.current, userData.user_id);
         if (me) {
@@ -175,7 +214,7 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
         }
       }
 
-      // обновляем соперников из smoothedPlayersRef
+      // Применение сглаженных позиций соперников
       if (gameStateRef.current.players) {
         for (const obj of gameStateRef.current.players) {
           const [id, pdata] = Object.entries(obj)[0];
@@ -193,21 +232,35 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
 
       drawPlayers(ctx, gameStateRef.current, userData.user_id, cameraX, cameraY, scale.current);
 
-      frameId = requestAnimationFrame(loop);
-    }
+      // Счетчик FPS для мониторинга производительности
+      frameCount.current++;
+      if (currentTime - lastFpsUpdate.current >= 1000) {
+        // console.log(`FPS: ${frameCount.current}`);
+        frameCount.current = 0;
+        lastFpsUpdate.current = currentTime;
+      }
 
-    loop();
+      frameId = requestAnimationFrame(loop);
+    };
+
+    frameId = requestAnimationFrame(loop);
 
     return () => cancelAnimationFrame(frameId);
+  }, [userData.user_id, wsc]);
 
-  }, []);
+  // Мемоизированные стили канваса
+  const canvasStyle = useMemo(() => ({
+    display: "block" as const,
+    background: "#111",
+    imageRendering: "pixelated" as const, // Улучшаем производительность для пиксельной графики
+  }), []);
 
   return (
     <canvas
       ref={canvasRef}
       width={window.innerWidth}
       height={window.innerHeight}
-      style={{ display: "block", background: "#111" }}
+      style={canvasStyle}
     />
   );
 };

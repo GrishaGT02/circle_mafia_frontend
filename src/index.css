@@ -4,11 +4,29 @@
 @import "tailwindcss";
 @config "../tailwind.config.ts";
 
+/* Оптимизация производительности - включаем hardware acceleration для всего документа */
+* {
+  /* Включаем аппаратное ускорение для плавных анимаций */
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  perspective: 1000px;
+}
+
 body, #root {
   width: 100%;
   background: black;
+  /* Оптимизация рендеринга текста */
+  text-rendering: optimizeSpeed;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* Отключаем выделение текста для игровых элементов */
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
 }
 
+/* Оптимизированные скроллбары */
 *::-webkit-scrollbar {
     width: 3px;
     height: 3px;
@@ -21,35 +39,125 @@ body, #root {
 *::-webkit-scrollbar-thumb {
     background: rgb(255, 51, 51); 
     border-radius: 25px;
+    /* Добавляем hardware acceleration для плавной прокрутки */
+    will-change: background-color;
 }
 
 *::-webkit-scrollbar-thumb:hover {
     cursor: pointer;
-    background: #ff6060 
+    background: #ff6060;
+    /* Плавный переход для hover состояния */
+    transition: background-color 0.2s ease;
 }
 
-/* Notification fade-in animation */
-@keyframes fade-in { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
-.animate-fade-in { animation: fade-in 0.3s ease; }
+/* 
+ * Оптимизированные анимации с hardware acceleration
+ * Используем transform вместо изменения layout свойств для лучшей производительности
+ */
 
+/* Notification fade-in animation - оптимизировано для 60fps */
+@keyframes fade-in { 
+  from { 
+    opacity: 0; 
+    transform: scale(0.95) translateZ(0); 
+  } 
+  to { 
+    opacity: 1; 
+    transform: scale(1) translateZ(0); 
+  } 
+}
+.animate-fade-in { 
+  animation: fade-in 0.3s ease;
+  /* Оптимизация для аппаратного ускорения */
+  will-change: transform, opacity;
+}
+
+/* Letter animation - оптимизировано для лучшей производительности */
 .absorb-letter {
   opacity: 0;
-  transform: translateY(20px) scale(0.95);
+  transform: translateY(20px) scale(0.95) translateZ(0);
   display: inline-block;
   animation: absorbFadeIn 0.5s forwards;
+  /* Подсказка браузеру о том, что этот элемент будет анимироваться */
+  will-change: transform, opacity;
 }
+
 @keyframes absorbFadeIn {
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0) scale(1) translateZ(0);
   }
 }
 
+/* SVG pulse animation - оптимизировано с reduced motion support */
 .svg-pulse {
-  animation: svgPulse 1.5s infinite;
+  animation: svgPulse 1.5s infinite ease-in-out;
   transform-origin: 50% 50%;
+  will-change: transform;
 }
+
 @keyframes svgPulse {
-  0%, 100% { transform: scale(1);}
-  50% { transform: scale(1.07);}
+  0%, 100% { 
+    transform: scale(1) translateZ(0);
+  }
+  50% { 
+    transform: scale(1.07) translateZ(0);
+  }
+}
+
+/* Респект к пользовательским настройкам анимации */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  
+  .svg-pulse {
+    animation: none;
+  }
+  
+  .absorb-letter {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 
+ * Utility классы для оптимизации производительности
+ * Эти классы можно применять к элементам для улучшения рендеринга
+ */
+
+/* Ускорение композитного слоя для анимированных элементов */
+.will-change-transform {
+  will-change: transform;
+}
+
+.will-change-opacity {
+  will-change: opacity;
+}
+
+.will-change-auto {
+  will-change: auto;
+}
+
+/* Отключение pointer events для декоративных элементов */
+.pointer-events-none {
+  pointer-events: none;
+}
+
+/* Оптимизация для текстовых элементов */
+.optimize-text {
+  text-rendering: optimizeSpeed;
+  -webkit-font-smoothing: subpixel-antialiased;
+}
+
+/* Принудительное создание композитного слоя */
+.force-layer {
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
