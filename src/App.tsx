@@ -5,7 +5,7 @@ import { NotificationProvider } from './context/NotificationContext';
 import { MaintenanceProvider } from './context/MaintenanceContext';
 import Notification from './components/ui/Notification';
 import MaintenanceOverlay from './components/ui/MaintenanceOverlay';
-import { useMaintenanceShortcut, MaintenanceAdminPanel } from './hooks/useMaintenanceShortcut';
+import MaintenanceAdminPanel from './components/ui/MaintenanceAdminPanel';
 
 // Lazy pages
 const Index = React.lazy(() => import('./components/pages/Index'));
@@ -18,6 +18,7 @@ const Privacy = React.lazy(() => import('./components/pages/Privacy'));
 const Cookies = React.lazy(() => import('./components/pages/Cookies'));
 const Terms = React.lazy(() => import('./components/pages/Terms'));
 const FAQ = React.lazy(() => import('./components/pages/Faq'));
+const HotkeyTest = React.lazy(() => import('./components/pages/HotkeyTest'));
 
 const routes = [
   { path: '/', component: Index },
@@ -30,33 +31,16 @@ const routes = [
   { path: '/cookies', component: Cookies },
   { path: '/terms', component: Terms },
   { path: '/faq', component: FAQ },
+  { path: '/hotkey-test', component: HotkeyTest },
 ];
 
-// Внутренний компонент для использования хуков maintenance
+// Внутренний компонент для использования контекстов
 const AppContent: React.FC = () => {
-  const {
-    showAdminPanel,
-    setShowAdminPanel,
-    maintenanceState,
-    enableMaintenance,
-    disableMaintenance,
-    updateMaintenanceMessage,
-    updateMaintenanceUntil
-  } = useMaintenanceShortcut();
-
   return (
     <>
       <Notification />
       <MaintenanceOverlay />
-      <MaintenanceAdminPanel
-        show={showAdminPanel}
-        onClose={() => setShowAdminPanel(false)}
-        state={maintenanceState}
-        onEnable={enableMaintenance}
-        onDisable={disableMaintenance}
-        onUpdateMessage={updateMaintenanceMessage}
-        onUpdateUntil={updateMaintenanceUntil}
-      />
+      <MaintenanceAdminPanel />
       <BrowserRouter>
         <Suspense fallback={null}>
           <Routes>
