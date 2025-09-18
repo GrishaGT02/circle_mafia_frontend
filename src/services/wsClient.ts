@@ -1,11 +1,12 @@
-import type { Socket } from "socket.io-client";
 import io from "socket.io-client";
+import type { Socket } from "socket.io-client";
 import { wsURL } from "../constans";
 
-const socket: typeof Socket = io(wsURL, {
+// io(...) возвращает экземпляр Socket; приводим к типу Socket для корректной типизации
+const socket = io(wsURL, {
   transports: ["websocket"],
   autoConnect: false
-})
+}) as unknown as Socket;
 
 type UUID = string;
 

@@ -27,6 +27,8 @@ interface MaintenanceContextValue {
   disable: () => void;
   updateMessage: (message: string) => void;
   updateUntil: (until: string) => void;
+  /** Возвращает количество миллисекунд до истечения, либо null */
+  getTimeUntil?: () => number | null;
 }
 
 const STORAGE_KEY = 'maintenance_mode_state';
@@ -53,6 +55,7 @@ interface MaintenanceProviderProps {
 
 export const MaintenanceProvider: React.FC<MaintenanceProviderProps> = ({ children }) => {
   const [state, setState] = useState<MaintenanceState>(defaultState);
+  const [timerId, setTimerId] = useState<number | null>(null);
 
   // Загрузка из localStorage при инициализации
   useEffect(() => {
@@ -77,6 +80,59 @@ export const MaintenanceProvider: React.FC<MaintenanceProviderProps> = ({ childr
       setState(newState); // Обновляем состояние даже если не смогли сохранить
     }
   };
+
+  // Возвращает миллисекунды до истечения, или null
+  const getTimeUntil = (): number | null => {
+    if (!state.until) return null;
+    const untilTs = new Date(state.until).getTime();
+    const now = Date.now();
+    return Math.max(0, untilTs - now);
+  };
+
+  // Проверка истечения и автоматическое отключение
+  useEffect(() => {
+    // Очистим предыдущий таймер
+    if (timerId) {
+      window.clearInterval(timerId);
+      setTimerId(null);
+    }
+
+    // Если режим не включён или until не задан - ничего не делаем
+    if (!state.enabled || !state.until) return;
+
+    const checkAndDisable = () => {
+      const timeLeft = getTimeUntil();
+      if (timeLeft === null) return;
+
+      if (timeLeft <= 0) {
+        // Время закончилось — отключаем режим
+        const newState: MaintenanceState = { ...state, enabled: false };
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(newState));
+        } catch (err) {
+          console.error('Failed to save maintenance state during auto-disable:', err);
+        }
+        setState(newState);
+        // Очистим интервал
+        if (timerId) {
+          window.clearInterval(timerId);
+          setTimerId(null);
+        }
+      }
+    };
+
+    // Проверяем каждую секунду
+    const id = window.setInterval(checkAndDisable, 1000);
+    setTimerId(id);
+
+    // Немедленная проверка на случай если время уже истекло
+    checkAndDisable();
+
+    return () => {
+      if (id) window.clearInterval(id);
+      setTimerId(null);
+    };
+  }, [state.enabled, state.until]);
 
   const enable = (message?: string, until?: string) => {
     const newState: MaintenanceState = {
@@ -111,12 +167,15 @@ export const MaintenanceProvider: React.FC<MaintenanceProviderProps> = ({ childr
     saveState(newState);
   };
 
+  // Экспортируем getTimeUntil в контекст
+
   const value: MaintenanceContextValue = {
     state,
     enable,
     disable,
     updateMessage,
-    updateUntil
+    updateUntil,
+    getTimeUntil
   };
 
   return (

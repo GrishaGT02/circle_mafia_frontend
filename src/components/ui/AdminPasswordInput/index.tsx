@@ -255,7 +255,7 @@ const AdminPasswordInput: React.FC<AdminPasswordInputProps> = ({
   useEscapeKey(handleEscapeClose, !!onCancel);
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
+    <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-[10003]">
       <div className="bg-gray-900 border border-red-500 rounded-lg p-8 max-w-md w-full mx-4">
         {/* Заголовок */}
         <div className="text-center mb-6">
