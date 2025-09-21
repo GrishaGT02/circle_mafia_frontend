@@ -3,8 +3,8 @@ import PopUpWrapper from "../PopUpWrapper";
 import QRExample from "../../../assets/QRExample.webp"
 import QRCode from "react-qr-code";
 // import { useNavigate } from "react-router-dom";
-// import UserService from "../../../services/users";
-// import { UserContext } from "../../../context";
+import UserService from "../../../services/users";
+import { useUserContext } from "../../../context";
 import TronLinkService from "../../../services/tronLink";
 import WalletConnectTronService from "../../../services/walletconnectTron";
 import Scripts from "../../../scripts";
@@ -29,6 +29,7 @@ const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
     setWalletStatuses(prev => ({ ...prev, [key]: status }));
   }, []);
   const [showTronLinkInstall] = React.useState(false);
+  const { setIsAuth, setAccessToken, setUserData } = useUserContext();
 
   // Конфигурация ссылок/deeplink по кошелькам (переопределяется через env при необходимости)
   const walletLinks: Record<string, { desktop: string; mobile?: string; mobileAction?: () => void } > = {
@@ -108,10 +109,51 @@ const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
 
   // Упрощённое подключение переведено на openWallet/handleWalletClick
 
+  // TronLink desktop flow with server nonce binding
+  const connectTronLinkFlow = async () => {
+    try {
+      setStatus('tronlink', 'Requesting access...');
+      if (!TronLinkService.isInstalled()) {
+        setStatus('tronlink', 'TronLink not installed');
+        return;
+      }
+      await TronLinkService.requestAccounts();
+      const address = TronLinkService.getWalletAddress();
+      if (!address) throw new Error('No TronLink address');
+      setStatus('tronlink', `Connected: ${Scripts.shortTron(address)}`);
+
+      const nonce = await UserService.getNonce(address);
+      const signature = await TronLinkService.signMessage(nonce);
+      const res = await UserService.login(address, signature, nonce);
+      if (res?.access_token) {
+        localStorage.setItem('accessToken', res.access_token);
+        if (res?.user_id) localStorage.setItem('user_id', String(res.user_id));
+        setAccessToken(res.access_token);
+        setIsAuth(true);
+        const me = await UserService.getMe();
+        setUserData({
+          user_id: me.user_id ?? '',
+          username: me.username ?? '',
+          wallet_address: me.wallet_address ?? '',
+          balance: me.balance,
+        });
+      }
+      setStatus('tronlink', `Linked: ${Scripts.shortTron(address)}`);
+      onClose();
+    } catch (error: unknown) {
+      const msg = (error instanceof Error ? error.message : 'TronLink error');
+      setStatus('tronlink', msg);
+    }
+  };
+
   // Заглушка для прочих кошельков: обновляет только их локальный статус
   const handleWalletClick = (key: string) => {
     setStatus(key, "Opening...");
-    openWallet(key);
+    if (key === 'tronlink') {
+      void connectTronLinkFlow();
+    } else {
+      openWallet(key);
+    }
   }
 
   // Запуск WalletConnect QR-флоу
@@ -125,13 +167,33 @@ const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
       const { address } = await svc.connect((uri) => setQrUri(uri), controller.signal);
       setWcAddress(address);
       setStatus("tronlink", `Connected: ${Scripts.shortTron(address)}`);
+
+      // Nonce -> Sign -> Login
+      const nonce = await UserService.getNonce(address);
+      const signature = await svc.signMessage(nonce);
+      const res = await UserService.login(address, signature, nonce);
+      if (res?.access_token) {
+        localStorage.setItem("accessToken", res.access_token);
+        if (res?.user_id) localStorage.setItem("user_id", String(res.user_id));
+        setAccessToken(res.access_token);
+        setIsAuth(true);
+        const me = await UserService.getMe();
+        setUserData({
+          user_id: me.user_id ?? "",
+          username: me.username ?? "",
+          wallet_address: me.wallet_address ?? "",
+          balance: me.balance,
+        });
+      }
+      setStatus("tronlink", `Linked: ${Scripts.shortTron(address)}`);
+      onClose();
     } catch (e: unknown) {
       const msg = (e instanceof Error && e.message) ? e.message : "WalletConnect error";
       setWcError(msg);
     } finally {
       abortRef.current = null;
     }
-  }, [setStatus]);
+  }, [setStatus, setAccessToken, setIsAuth, setUserData, onClose]);
 
   // Очистка при закрытии попапа
   React.useEffect(() => {

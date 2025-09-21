@@ -33,6 +33,9 @@ type WCSessionLike = { namespaces?: Record<string, WCNamespace> };
 export class WalletConnectTronService {
   private static instance: WalletConnectTronService | null = null;
   private client: SignClient | null = null;
+  // Текущая сессия и параметры цепочки для дальнейших запросов (подпись и т.п.)
+  private session: WCSessionLike | null = null;
+  private tronChainId: TronChainId | null = null;
 
   static get(): WalletConnectTronService {
     if (!this.instance) this.instance = new WalletConnectTronService();
@@ -64,6 +67,7 @@ export class WalletConnectTronService {
     const client = await this.ensureClient();
 
     const tronChain: TronChainId = (import.meta.env.VITE_TRON_CHAIN_ID as string | undefined) || 'tron:mainnet';
+    this.tronChainId = tronChain;
 
     const requiredNamespaces: Record<string, { methods: string[]; chains: string[]; events: string[] }> = {
       tron: {
@@ -73,7 +77,7 @@ export class WalletConnectTronService {
       },
     };
 
-    const { uri, approval } = await client.connect({ requiredNamespaces });
+  const { uri, approval } = await client.connect({ requiredNamespaces });
     if (uri) onUri(uri);
 
     // Возможность отмены ожидания одобрения
@@ -92,6 +96,8 @@ export class WalletConnectTronService {
     if (!account || typeof account !== 'string') {
       throw new Error('No TRON account returned in session');
     }
+    // Сохраним сессию для последующих запросов (подписей и т.д.)
+    this.session = result as WCSessionLike;
     const address = account.split(':').pop() as string;
     return { address, session: result };
   }
@@ -119,6 +125,30 @@ export class WalletConnectTronService {
         }
       );
     });
+  }
+
+  /** Подписать произвольное сообщение (например, server nonce) через WalletConnect */
+  async signMessage(message: string): Promise<string> {
+    const client = await this.ensureClient();
+    if (!this.session || !('namespaces' in this.session)) {
+      throw new Error('WalletConnect session is not established');
+    }
+    if (!this.tronChainId) {
+      throw new Error('TRON chainId is not set');
+    }
+    const topic = (this.session as any).topic as string | undefined;
+    if (!topic) throw new Error('WalletConnect topic is missing');
+
+    // Метод указан в requiredNamespaces: 'tron_signMessage'
+    const result = await client.request<string>({
+      topic,
+      chainId: this.tronChainId,
+      request: {
+        method: 'tron_signMessage',
+        params: [message],
+      },
+    });
+    return result;
   }
 }
 
