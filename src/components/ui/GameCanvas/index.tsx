@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useCallback, useMemo } from "react";
 import type { IGameState, PlayerData, WSClient } from "../../../services/wsClient";
 import { useUserContext } from "../../../context";
-import { drawBackground, drawBonusZones, drawFood, drawMap, drawPlayers, getLocalPlayer } from "../../../game/Scripts";
+import { drawBackground, drawBonusZones, drawFood, drawMap, drawPlayers, getLocalPlayer, drawSafeZoneOverlay, drawOutsideDimOverlay, updateCollisionEffects, constrainPlayerToMap } from "../../../game/Scripts";
 
 interface IGameCanvas {
   wsc: WSClient;
@@ -176,27 +176,45 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
         const nx = dx / dist;
         const ny = dy / dist;
 
-        localPlayerRef.current.x += nx * CONSTANTS.MOVEMENT_SPEED;
-        localPlayerRef.current.y += ny * CONSTANTS.MOVEMENT_SPEED;
+        const proposedX = localPlayerRef.current.x + nx * CONSTANTS.MOVEMENT_SPEED;
+        const proposedY = localPlayerRef.current.y + ny * CONSTANTS.MOVEMENT_SPEED;
 
-        // Ограничения карты
-        const mapRadius = gameStateRef.current.map_info.radius;
-        localPlayerRef.current.x = Math.max(0, Math.min(mapRadius, localPlayerRef.current.x));
-        localPlayerRef.current.y = Math.max(0, Math.min(mapRadius, localPlayerRef.current.y));
+        // Применяем ограничение движения внутри круглой карты
+        const constrainedPos = constrainPlayerToMap(
+          gameStateRef.current, 
+          proposedX, 
+          proposedY, 
+          localPlayerRef.current.mass
+        );
 
-        wsc.move(nx * CONSTANTS.MOVEMENT_SPEED, ny * CONSTANTS.MOVEMENT_SPEED);
+        // Обновляем позицию с учётом ограничений
+        localPlayerRef.current.x = constrainedPos.x;
+        localPlayerRef.current.y = constrainedPos.y;
+
+        // Отправляем движение на сервер только если позиция изменилась значительно
+        const actualDx = constrainedPos.x - (localPlayerRef.current.x - nx * CONSTANTS.MOVEMENT_SPEED);
+        const actualDy = constrainedPos.y - (localPlayerRef.current.y - ny * CONSTANTS.MOVEMENT_SPEED);
+        
+        if (Math.abs(actualDx) > 0.01 || Math.abs(actualDy) > 0.01) {
+          wsc.move(actualDx, actualDy);
+        }
       }
 
       // === Оптимизированный рендеринг ===
       const { width, height } = ctx.canvas;
       
+      // Проверяем коллизии и получаем эффекты тряски
+      const collisionEffects = updateCollisionEffects(gameStateRef.current, localPlayerRef.current);
+      
       // Очищаем канвас с оптимизацией
       ctx.fillStyle = "#111";
       ctx.fillRect(0, 0, width, height);
 
-      // Позиционирование камеры
-      const cameraX = localPlayerRef.current.x - width / (2 * scale.current);
-      const cameraY = localPlayerRef.current.y - height / (2 * scale.current);
+      // Позиционирование камеры с учётом тряски при столкновении
+      const baseCameraX = localPlayerRef.current.x - width / (2 * scale.current);
+      const baseCameraY = localPlayerRef.current.y - height / (2 * scale.current);
+      const cameraX = baseCameraX + collisionEffects.shakeX;
+      const cameraY = baseCameraY + collisionEffects.shakeY;
 
       // Рендерим слои в оптимальном порядке
       drawBackground(ctx, width, height, cameraX, cameraY, scale.current);
@@ -230,7 +248,10 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
         }
       }
 
-      drawPlayers(ctx, gameStateRef.current, userData.user_id, cameraX, cameraY, scale.current);
+  drawPlayers(ctx, gameStateRef.current, userData.user_id, cameraX, cameraY, scale.current);
+  // Затемняем зону вне сейф-зоны, затем рисуем контур поверх
+  drawOutsideDimOverlay(ctx, gameStateRef.current, cameraX, cameraY, scale.current);
+  drawSafeZoneOverlay(ctx, gameStateRef.current, cameraX, cameraY, scale.current);
 
       // Счетчик FPS для мониторинга производительности
       frameCount.current++;
