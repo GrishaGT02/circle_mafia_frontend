@@ -2,7 +2,7 @@ import React from "react";
 import PopUpWrapper from "../PopUpWrapper";
 import QRExample from "../../../assets/QRExample.webp"
 import QRCode from "react-qr-code";
-// import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import UserService from "../../../services/users";
 import { useUserContext } from "../../../context";
 import TronLinkService from "../../../services/tronLink";
@@ -14,7 +14,7 @@ interface IPopUpConnectWallet {
 }
 
 const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
-  // const navigate = useNavigate()
+  const navigate = useNavigate()
 
   const [isQR, setIsQR] = React.useState<boolean>(true)
   const [isDesktop, setIsDesktop] = React.useState<boolean>(false)
@@ -138,8 +138,9 @@ const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
           balance: me.balance,
         });
       }
-      setStatus('tronlink', `Linked: ${Scripts.shortTron(address)}`);
-      onClose();
+  setStatus('tronlink', `Linked: ${Scripts.shortTron(address)}`);
+  navigate('/home', { replace: true });
+  onClose();
     } catch (error: unknown) {
       const msg = (error instanceof Error ? error.message : 'TronLink error');
       setStatus('tronlink', msg);
@@ -185,8 +186,9 @@ const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
           balance: me.balance,
         });
       }
-      setStatus("tronlink", `Linked: ${Scripts.shortTron(address)}`);
-      onClose();
+  setStatus("tronlink", `Linked: ${Scripts.shortTron(address)}`);
+  navigate('/home', { replace: true });
+  onClose();
     } catch (e: unknown) {
       const msg = (e instanceof Error && e.message) ? e.message : "WalletConnect error";
       setWcError(msg);
