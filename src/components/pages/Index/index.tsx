@@ -57,16 +57,70 @@ const Index: React.FC = () => {
   // Ротация эмоций каждые 3 секунды с кроссфейдом
   const [idx, setIdx] = React.useState(0);
   const [prevIdx, setPrevIdx] = React.useState<number | null>(null);
+  const [isFading, setIsFading] = React.useState(false);
+  const intervalRef = React.useRef<number | null>(null);
+  const fadeFrameRef = React.useRef<number | null>(null);
+  const clearPrevTimeoutRef = React.useRef<number | null>(null);
+  const idxRef = React.useRef(idx);
+
   React.useEffect(() => {
-    const t = setInterval(() => {
-      setPrevIdx((p) => (p === null ? idx : (idx + 0) % emotionImages.length));
-      setIdx((v) => (v + 1) % emotionImages.length);
-      // Убираем prev через длительность анимации, чтобы завершить кроссфейд
-      const clearPrev = setTimeout(() => setPrevIdx(null), 450);
-      return () => clearTimeout(clearPrev);
+    idxRef.current = idx;
+  }, [idx]);
+
+  // Плавная ротация эмоций с контролем за анимацией и очисткой таймеров
+  React.useEffect(() => {
+    if (typeof window === "undefined") {
+      return undefined;
+    }
+
+    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+
+    if (prefersReducedMotion) {
+      intervalRef.current = window.setInterval(() => {
+        setPrevIdx(null);
+        setIdx((value) => (value + 1) % emotionImages.length);
+      }, 3000);
+
+      return () => {
+        if (intervalRef.current !== null) {
+          window.clearInterval(intervalRef.current);
+        }
+      };
+    }
+
+    intervalRef.current = window.setInterval(() => {
+      setPrevIdx(idxRef.current);
+      setIsFading(true);
+
+      setIdx((value) => (value + 1) % emotionImages.length);
+
+      if (fadeFrameRef.current !== null) {
+        window.cancelAnimationFrame(fadeFrameRef.current);
+      }
+      fadeFrameRef.current = window.requestAnimationFrame(() => {
+        setIsFading(false);
+      });
+
+      if (clearPrevTimeoutRef.current !== null) {
+        window.clearTimeout(clearPrevTimeoutRef.current);
+      }
+      clearPrevTimeoutRef.current = window.setTimeout(() => {
+        setPrevIdx(null);
+      }, 650);
     }, 3000);
-    return () => clearInterval(t);
-  }, [emotionImages.length, idx]);
+
+    return () => {
+      if (intervalRef.current !== null) {
+        window.clearInterval(intervalRef.current);
+      }
+      if (fadeFrameRef.current !== null) {
+        window.cancelAnimationFrame(fadeFrameRef.current);
+      }
+      if (clearPrevTimeoutRef.current !== null) {
+        window.clearTimeout(clearPrevTimeoutRef.current);
+      }
+    };
+  }, [emotionImages.length]);
 
   // Анимация для текста (оставляем слоган)
   const animatedText = "ABSORB, EARN, SURVIVE".split("").map((char, i) => (
@@ -101,7 +155,7 @@ const Index: React.FC = () => {
                 key={idx}
                 src={emotionImages[idx]}
                 alt="emotion"
-                className="absolute inset-0 w-full h-full object-contain transition-opacity duration-500 ease-out opacity-100"
+                className={`absolute inset-0 w-full h-full object-contain transition-all duration-500 ease-out will-change-transform will-change-opacity ${isFading ? "opacity-0 scale-95" : "opacity-100 scale-100"}`}
                 draggable={false}
               />
               {/* Предыдущее изображение для кроссфейда */}
@@ -109,7 +163,7 @@ const Index: React.FC = () => {
                 <img
                   src={emotionImages[prevIdx]}
                   alt="prev emotion"
-                  className="absolute inset-0 w-full h-full object-contain transition-opacity duration-500 ease-out opacity-0"
+                  className={`absolute inset-0 w-full h-full object-contain transition-all duration-500 ease-out will-change-transform will-change-opacity ${isFading ? "opacity-100 scale-100" : "opacity-0 scale-105"}`}
                   draggable={false}
                 />
               )}
