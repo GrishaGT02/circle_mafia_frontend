@@ -74,8 +74,35 @@ class MockWSClient {
       return foods;
     };
 
+    // Создаем других демо-игроков (ботов) для более интересной игры
+    const createDemoBot = (x: number, y: number, color: [number, number, number], mass: number = 20): PlayerData => ({
+      x,
+      y,
+      mass,
+      money: Math.floor(Math.random() * 50), // случайный счет
+      color,
+      shield_active: false,
+      speed_boost_active: false,
+      skills_used: Math.floor(Math.random() * 3),
+      outside_zone: false,
+      zone_damage_taken: 0,
+      in_bonus_zone: false,
+      bonus_multiplier: 1,
+      bonus_zone_collected: Math.floor(Math.random() * 10),
+      cooldowns: { teleport: 0, shield: 0, boost: 0 },
+    });
+
+    // Создаем ботов в разных местах карты
+    const botConfigs = [
+      { x: center - 300, y: center - 200, color: [80, 255, 80] as [number, number, number], mass: 18, id: "bot-1" },
+      { x: center + 250, y: center - 150, color: [80, 80, 255] as [number, number, number], mass: 22, id: "bot-2" },
+      { x: center - 100, y: center + 300, color: [255, 255, 80] as [number, number, number], mass: 16, id: "bot-3" },
+      { x: center + 200, y: center + 200, color: [255, 150, 255] as [number, number, number], mass: 25, id: "bot-4" },
+      { x: center - 400, y: center + 100, color: [150, 255, 150] as [number, number, number], mass: 19, id: "bot-5" },
+    ];
+
     this.state = {
-      map_info: { radius, player_count: 1, exepcted_players: 1 },
+      map_info: { radius, player_count: 6, exepcted_players: 6 }, // обновляем количество игроков
       safe_zone: {
         x: center,
         y: center,
@@ -92,7 +119,12 @@ class MockWSClient {
       bonus_fund: 0,
       time_to_next_bonus_zone: 10,
       game_phase: { phase: "demo" },
-      players: [{ [this.myId]: me }],
+      players: [
+        { [this.myId]: me },
+        ...botConfigs.map(bot => ({ 
+          [bot.id]: createDemoBot(bot.x, bot.y, bot.color, bot.mass)
+        }))
+      ],
       foods: spawnFood(200),
     };
   }
@@ -151,8 +183,24 @@ class MockWSClient {
   // Двигаем локального игрока с небольшой инерцией
   move(dx: number, dy: number) {
     const me = this.getMe();
-    me.x += dx;
-    me.y += dy;
+    const newX = me.x + dx;
+    const newY = me.y + dy;
+    
+    // Проверяем границы карты
+    const mapCenter = this.state.safe_zone.x;
+    const mapRadius = this.state.safe_zone.radius - me.mass;
+    const distFromCenter = Math.hypot(newX - mapCenter, newY - mapCenter);
+    
+    if (distFromCenter <= mapRadius) {
+      // Позиция в пределах карты - разрешаем движение
+      me.x = newX;
+      me.y = newY;
+    } else {
+      // Ограничиваем движение границей карты
+      const angle = Math.atan2(newY - mapCenter, newX - mapCenter);
+      me.x = mapCenter + Math.cos(angle) * mapRadius;
+      me.y = mapCenter + Math.sin(angle) * mapRadius;
+    }
   }
 
   // Ничего не делаем для остальных методов сокета в демо
@@ -196,26 +244,160 @@ class MockWSClient {
         }
       }
 
-      // Простая логика подбора еды: если центр игрока ближе, чем сумма радиусов — съедаем
-  const me = this.getMe();
-      const eatRadius = me.mass; // радиус игрока
-      let ate = false;
-      this.state.foods = this.state.foods.filter((f) => {
-        const dist = Math.hypot(f.x - me.x, f.y - me.y);
-        const collide = dist <= eatRadius + f.mass;
-        if (collide && !ate) {
-          // засчитываем еду, увеличиваем массу, небольшой кап на рост
-          me.mass = Math.min(me.mass + f.mass * 0.25, 60);
-          // демо-счёт: еда = +1 очко, умножаем на бонус-множитель
-          const gain = 1 * (me.bonus_multiplier || 1);
-          me.money += gain;
-          this.foodsEaten += 1;
-          me.bonus_zone_collected = this.foodsEaten; // периспользуем поле для HUD
-          ate = true; // ограничим по 1 за кадр, чтобы рост был плавным
-          return false; // еда исчезает
+      // Логика ботов - простое движение и поедание еды
+      this.state.players.forEach((playerObj) => {
+        const playerId = Object.keys(playerObj)[0];
+        if (playerId === this.myId) return; // пропускаем основного игрока
+        
+        const bot = playerObj[playerId] as PlayerData;
+        
+        // Простая логика движения бота к ближайшей еде
+        const nearestFood = this.state.foods.reduce((nearest, food) => {
+          const distToFood = Math.hypot(food.x - bot.x, food.y - bot.y);
+          const distToNearest = nearest ? Math.hypot(nearest.x - bot.x, nearest.y - bot.y) : Infinity;
+          return distToFood < distToNearest ? food : nearest;
+        }, null as typeof this.state.foods[0] | null);
+
+        if (nearestFood) {
+          const dx = nearestFood.x - bot.x;
+          const dy = nearestFood.y - bot.y;
+          const dist = Math.hypot(dx, dy);
+          
+          if (dist > 0) {
+            const speed = Math.max(0.5, 2.5 - bot.mass * 0.05); // скорость зависит от массы
+            bot.x += (dx / dist) * speed;
+            bot.y += (dy / dist) * speed;
+            
+            // Ограничиваем ботов границами карты
+            const mapCenter = this.state.safe_zone.x;
+            const mapRadius = this.state.safe_zone.radius - bot.mass;
+            const distFromCenter = Math.hypot(bot.x - mapCenter, bot.y - mapCenter);
+            if (distFromCenter > mapRadius) {
+              const angle = Math.atan2(bot.y - mapCenter, bot.x - mapCenter);
+              bot.x = mapCenter + Math.cos(angle) * mapRadius;
+              bot.y = mapCenter + Math.sin(angle) * mapRadius;
+            }
+          }
         }
-        return !collide;
       });
+
+      // Коллизии между игроками - большие едят меньших
+      const playersForCollision = this.state.players.flatMap(obj => 
+        Object.entries(obj).map(([id, data]) => ({ id, data: data as PlayerData }))
+      );
+      
+      for (let i = 0; i < playersForCollision.length; i++) {
+        for (let j = i + 1; j < playersForCollision.length; j++) {
+          const player1 = playersForCollision[i];
+          const player2 = playersForCollision[j];
+          
+          const dist = Math.hypot(player1.data.x - player2.data.x, player1.data.y - player2.data.y);
+          const collisionDist = (player1.data.mass + player2.data.mass) * 0.6; // коллизия при пересечении
+          
+          if (dist < collisionDist) {
+            // Определяем кто больше
+            if (player1.data.mass > player2.data.mass * 1.2) {
+              // player1 съедает player2
+              player1.data.mass += player2.data.mass * 0.5;
+              player1.data.money += player2.data.money * 0.5;
+              
+              // Респавн съеденного игрока (кроме основного игрока)
+              if (player2.id !== this.myId) {
+                // Респавн бота в случайном месте
+                const center = this.state.safe_zone.x;
+                const respawnRadius = this.state.safe_zone.radius * 0.3;
+                const ang = Math.random() * Math.PI * 2;
+                const rad = Math.random() * respawnRadius;
+                player2.data.x = center + Math.cos(ang) * rad;
+                player2.data.y = center + Math.sin(ang) * rad;
+                player2.data.mass = 15 + Math.random() * 10; // случайная начальная масса
+                player2.data.money = 0;
+              } else {
+                // Если съели основного игрока - респавн в центре
+                player2.data.x = this.state.safe_zone.x;
+                player2.data.y = this.state.safe_zone.y;
+                player2.data.mass = this.godMode ? 35 : 25;
+                player2.data.money = Math.max(0, player2.data.money - 20); // штраф за смерть
+              }
+            } else if (player2.data.mass > player1.data.mass * 1.2) {
+              // player2 съедает player1
+              player2.data.mass += player1.data.mass * 0.5;
+              player2.data.money += player1.data.money * 0.5;
+              
+              // Респавн съеденного игрока
+              if (player1.id !== this.myId) {
+                const center = this.state.safe_zone.x;
+                const respawnRadius = this.state.safe_zone.radius * 0.3;
+                const ang = Math.random() * Math.PI * 2;
+                const rad = Math.random() * respawnRadius;
+                player1.data.x = center + Math.cos(ang) * rad;
+                player1.data.y = center + Math.sin(ang) * rad;
+                player1.data.mass = 15 + Math.random() * 10;
+                player1.data.money = 0;
+              } else {
+                // Если съели основного игрока - респавн в центре
+                player1.data.x = this.state.safe_zone.x;
+                player1.data.y = this.state.safe_zone.y;
+                player1.data.mass = this.godMode ? 35 : 25;
+                player1.data.money = Math.max(0, player1.data.money - 20);
+              }
+            }
+          }
+        }
+      }
+
+      // Улучшенная логика поедания еды - сначала все игроки собирают "претензии" на еду
+      const foodClaims: { foodIndex: number, playerId: string, distance: number }[] = [];
+      const allPlayers = this.state.players.flatMap(obj => 
+        Object.entries(obj).map(([id, data]) => ({ id, data: data as PlayerData }))
+      );
+
+      // Собираем все претензии на еду
+      this.state.foods.forEach((food, foodIndex) => {
+        allPlayers.forEach(player => {
+          const dist = Math.hypot(food.x - player.data.x, food.y - player.data.y);
+          const eatRadius = player.data.mass;
+          
+          if (dist <= eatRadius + food.mass) {
+            foodClaims.push({ foodIndex, playerId: player.id, distance: dist });
+          }
+        });
+      });
+
+      // Сортируем претензии по расстоянию (ближайший игрок получает еду)
+      foodClaims.sort((a, b) => a.distance - b.distance);
+      
+      const eatenFoodIndices = new Set<number>();
+      const me = this.getMe();
+      
+      // Обрабатываем претензии
+      foodClaims.forEach(claim => {
+        if (eatenFoodIndices.has(claim.foodIndex)) return; // еда уже съедена
+        
+        const food = this.state.foods[claim.foodIndex];
+        const player = allPlayers.find(p => p.id === claim.playerId);
+        if (!player || !food) return;
+
+        // Игрок получает еду
+        const growthFactor = claim.playerId === this.myId ? 0.25 : 0.2; // игрок растет быстрее ботов
+        const maxMass = claim.playerId === this.myId ? 60 : 50;
+        
+        player.data.mass = Math.min(player.data.mass + food.mass * growthFactor, maxMass);
+        const gain = 1 * (player.data.bonus_multiplier || 1);
+        player.data.money += gain;
+        
+        if (claim.playerId === this.myId) {
+          this.foodsEaten += 1;
+          player.data.bonus_zone_collected = this.foodsEaten;
+        } else {
+          player.data.bonus_zone_collected += 1;
+        }
+        
+        eatenFoodIndices.add(claim.foodIndex);
+      });
+
+      // Удаляем съеденную еду
+      this.state.foods = this.state.foods.filter((_, index) => !eatenFoodIndices.has(index));
       // поддерживаем плотность еды
       if (this.state.foods.length < 200) {
         const needed = 200 - this.state.foods.length;
