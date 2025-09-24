@@ -81,8 +81,8 @@ const Splash: React.FC<SplashProps> = ({ onDone }) => {
 
   return (
     <div className="relative w-full h-screen flex items-center justify-center" style={{ backgroundColor: "#ce201e" }}>
-      {/* Центр: логотип + подпись */}
-      <div className="relative flex items-center justify-center flex-col gap-5">
+      {/* Центр: логотип/бренд + подпись */}
+      <div className="relative flex items-center justify-center flex-col gap-4">
         {/* Контейнер фиксированного размера, чтобы не было сдвигов лэйаута */}
         <div className="relative w-[240px] h-[240px]">
           {/* Текущее изображение */}
@@ -104,8 +104,12 @@ const Splash: React.FC<SplashProps> = ({ onDone }) => {
             />
           )}
         </div>
-        {/* Убрали дублирующийся CHOW под логотипом */}
-        <div className="text-[#F6EFCB] font-montserrat text-base sm:text-xl md:text-2xl lg:text-3xl font-semibold select-none drop-shadow-[0_0_18px_rgba(0,0,0,0.35)]">
+        {/* Бренд CHOW под лого */}
+        <div className="text-[#F6EFCB] font-montserrat font-extrabold select-none drop-shadow-[0_0_18px_rgba(0,0,0,0.35)] tracking-wide text-3xl sm:text-4xl md:text-5xl lg:text-6xl">
+          CHOW
+        </div>
+        {/* Подпись под логотипом */}
+        <div className="text-[#F6EFCB] font-montserrat text-base sm:text-xl md:text-2xl lg:text-3xl font-semibold select-none drop-shadow-[0_0_18px_rgba(0,0,0,0.35)] text-center">
           Full-power demo is loading…
         </div>
       </div>
