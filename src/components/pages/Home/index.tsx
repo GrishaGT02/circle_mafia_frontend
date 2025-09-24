@@ -23,6 +23,12 @@ const Home: React.FC = () => {
       <div className="w-full h-screen flex flex-col items-center justify-center">
         <Header openHowToPlay={openHowToPlay} needLogo />
         <main className="container min-h-screen">
+          {/* Informational banner about payouts during beta */}
+          <div className="w-full mt-[120px] md:mt-[120px] lg:mt-[120px] px-4">
+            <div className="mx-auto max-w-3xl px-4 py-3 rounded-md bg-[#2e120e]/80 text-white text-sm text-center border border-white/10 backdrop-blur-sm">
+              Due to beta testing, payouts for games are temporarily unavailable.
+            </div>
+          </div>
           <div className="w-full mt-[140px] flex gap-5 justify-center items-start">
             <div className="flex flex-col items-center gap-4">
               <WinnersAndLiders />

@@ -33,7 +33,7 @@ const PrivacyPage: React.FC = () => {
           <h1 className="font-bebas text-5xl text-red-500 mb-6">Privacy Policy</h1>
           <section className="font-montserrat text-white leading-7 space-y-4">
             <p>
-              This Privacy Policy explains how we collect, use, and protect your information when using Circle Mafia. We respect your privacy and strive to process data transparently and securely.
+              This Privacy Policy explains how we collect, use, and protect your information when using CHOW. We respect your privacy and strive to process data transparently and securely.
             </p>
             <p>
               We may collect basic usage data to improve gameplay experience and service quality. For detailed inquiries, please contact our support.

@@ -657,7 +657,7 @@ const DemoGame: React.FC<DemoGameProps> = ({ onExit }) => {
           Continue to site
         </button>
       </div>
-      <div className="pointer-events-none text-white/70 text-xs">Circle Mafia • Demo</div>
+  <div className="pointer-events-none text-white/70 text-xs">CHOW • Demo</div>
     </div>
   ), [connectionMode, status, demoEndsIn]);
 

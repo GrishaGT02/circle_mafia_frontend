@@ -33,7 +33,7 @@ const TermsPage: React.FC = () => {
           <h1 className="font-bebas text-5xl text-red-500 mb-6">Terms of Use</h1>
           <section className="font-montserrat text-white leading-7 space-y-4">
             <p>
-              By accessing or using Circle Mafia, you agree to comply with these Terms of Use. Please read them carefully.
+              By accessing or using CHOW, you agree to comply with these Terms of Use. Please read them carefully.
             </p>
             <p>
               We may update these terms from time to time. Continued use constitutes acceptance of the updated terms.

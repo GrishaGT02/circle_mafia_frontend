@@ -17,7 +17,7 @@ const Footer: React.FC<IFooter> = ({ noUsers = false }) => {
           <Link to="/terms" className="font-montserrat text-xs text-white hover:underline">Terms of Use</Link>
           <Link to="/faq" className="font-montserrat text-xs text-white hover:underline">FAQ</Link>
         </div>
-        <span className="absolute left-0 font-montserrat text-[10px] text-gray-100">Copyright © 2025 Circle Mafia Inc. All Rights Reserved</span>
+  <span className="absolute left-0 font-montserrat text-[10px] text-gray-100">Copyright © 2025 CHOW Inc. All Rights Reserved</span>
         <span className="absolute right-0 font-montserrat text-[10px] text-gray-100">ver 1.0028</span>
       </div>
 

@@ -46,11 +46,19 @@ const Index: React.FC = () => {
   return (
     <Background>
       <div className="w-full h-screen flex flex-col items-center justify-center">
-        <Header openHowToPlay={openHowToPlay} />
+        {/* Fixed top banner */}
+        <div className="fixed inset-x-0 top-0 z-50 px-4 py-3">
+          <div className="mx-auto max-w-3xl px-4 py-3 rounded-md bg-[#2e120e]/90 text-white text-sm text-center border border-white/10 backdrop-blur-sm shadow-lg">
+            Due to beta testing, payouts for games are temporarily unavailable.
+          </div>
+        </div>
 
-        <main className="flex flex-col gap-20 items-center">
+        {/* Header shifted down by banner height */}
+        <Header openHowToPlay={openHowToPlay} topOffset={68} />
+
+  <main className="flex flex-col gap-20 items-center">
           <div className="flex flex-col gap-4 items-center">
-            <span className="font-bebas text-center font-bold text-6xl text-red-500">CIRCLE MAFIA</span>
+            <span className="font-bebas text-center font-bold text-6xl text-red-500">CHOW</span>
             <span className="font-montserrat text-center text-xl text-red-500">
               {animatedText}
             </span>
