@@ -32,7 +32,43 @@ const Index: React.FC = () => {
     setHowToPlayIsOpen(false)
   }
 
-  // Анимация для текста
+  // Список эмоций (из public/home_img)
+  const emotionImages = React.useMemo(
+    () => [
+      "/home_img/BCO.d7432271-a575-422b-a0c6-e5993ff7cdd4.png",
+      "/home_img/BCO.2d83da7c-6157-4808-a2c8-9aeafb883dcb.png",
+      "/home_img/BCO.50a9fba4-6d59-46a0-9927-895cdb1bf38a.png",
+      "/home_img/BCO.168b374f-e8d6-4ebd-81e9-822a0ff614c3.png",
+      "/home_img/BCO.098225aa-afd7-48b5-b245-6efb64e54573.png",
+      "/home_img/BCO.cd1ddfaf-7396-4845-98f3-dbc44fe3632d.png",
+      "/home_img/BCO.d7416468-33b5-48c6-8ba8-7f8b1c169031.png",
+    ],
+    []
+  );
+
+  // Предзагрузка изображений эмоций
+  React.useEffect(() => {
+    emotionImages.forEach((src) => {
+      const img = new Image();
+      img.src = src;
+    });
+  }, [emotionImages]);
+
+  // Ротация эмоций каждые 3 секунды с кроссфейдом
+  const [idx, setIdx] = React.useState(0);
+  const [prevIdx, setPrevIdx] = React.useState<number | null>(null);
+  React.useEffect(() => {
+    const t = setInterval(() => {
+      setPrevIdx((p) => (p === null ? idx : (idx + 0) % emotionImages.length));
+      setIdx((v) => (v + 1) % emotionImages.length);
+      // Убираем prev через длительность анимации, чтобы завершить кроссфейд
+      const clearPrev = setTimeout(() => setPrevIdx(null), 450);
+      return () => clearTimeout(clearPrev);
+    }, 3000);
+    return () => clearInterval(t);
+  }, [emotionImages.length, idx]);
+
+  // Анимация для текста (оставляем слоган)
   const animatedText = "ABSORB, EARN, SURVIVE".split("").map((char, i) => (
     <span
       key={i}
@@ -58,6 +94,27 @@ const Index: React.FC = () => {
 
   <main className="flex flex-col gap-20 items-center">
           <div className="flex flex-col gap-4 items-center">
+            {/* Ротатор эмоций вместо CHOW */}
+            <div className="relative w-[180px] h-[180px] md:w-[220px] md:h-[220px] lg:w-[260px] lg:h-[260px] select-none">
+              {/* Текущее изображение */}
+              <img
+                key={idx}
+                src={emotionImages[idx]}
+                alt="emotion"
+                className="absolute inset-0 w-full h-full object-contain transition-opacity duration-500 ease-out opacity-100"
+                draggable={false}
+              />
+              {/* Предыдущее изображение для кроссфейда */}
+              {prevIdx !== null && (
+                <img
+                  src={emotionImages[prevIdx]}
+                  alt="prev emotion"
+                  className="absolute inset-0 w-full h-full object-contain transition-opacity duration-500 ease-out opacity-0"
+                  draggable={false}
+                />
+              )}
+            </div>
+            {/* Название CHOW под логотипом */}
             <span className="font-bebas text-center font-bold text-6xl text-red-500">CHOW</span>
             <span className="font-montserrat text-center text-xl text-red-500">
               {animatedText}
