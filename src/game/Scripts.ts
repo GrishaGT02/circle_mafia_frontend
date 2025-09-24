@@ -102,12 +102,12 @@ let collisionState = {
 
 // Унифицированное описание барьера: оба визуальных слоя используют один и тот же круг
 // Авторитетный источник — safe_zone (сервер управляет shrinking/перемещением)
-// Предположение текущих координат: sz.x, sz.y — левый верхний угол, sz.radius — диаметр
+// СЕМАНТИКА (обновлено): safe_zone.x, safe_zone.y — ЦЕНТР круга; safe_zone.radius — ИСТИННЫЙ радиус
 const getBarrierCircle = (gameState: IGameState) => {
   const sz = gameState.safe_zone;
-  const cx = sz.x + sz.radius / 2;
-  const cy = sz.y + sz.radius / 2;
-  const r = sz.radius / 2;
+  const cx = sz.x;
+  const cy = sz.y;
+  const r = sz.radius;
   return { cx, cy, r };
 };
 
@@ -235,11 +235,10 @@ export const drawBonusZones = (
   for (const bonus of gameState.bonus_zones) {
     if (!bonus) continue;
 
-    // Переход на круглую бонус-зону.
-    // Семантика как и раньше: bonus.x/y — левый верхний угол, bonus.radius — диаметр области.
-    const centerX = ((bonus.x + bonus.radius / 2) - cameraX) * scale;
-    const centerY = ((bonus.y + bonus.radius / 2) - cameraY) * scale;
-    const circleRadius = (bonus.radius / 2) * scale;
+    // СЕМАНТИКА (обновлено): bonus.x, bonus.y — центр; bonus.radius — истинный радиус
+    const centerX = (bonus.x - cameraX) * scale;
+    const centerY = (bonus.y - cameraY) * scale;
+    const circleRadius = bonus.radius * scale;
 
     ctx.save();
 
@@ -423,9 +422,9 @@ export const checkSafeZoneCollision = (
   playerRadius: number
 ): { isColliding: boolean; distance: number; penetration: number } => {
   const sz = gameState.safe_zone;
-  const safeCenterX = sz.x + sz.radius / 2;
-  const safeCenterY = sz.y + sz.radius / 2;
-  const safeRadius = sz.radius / 2;
+  const safeCenterX = sz.x;
+  const safeCenterY = sz.y;
+  const safeRadius = sz.radius;
   
   // Расстояние от центра игрока до центра safe-zone
   const dx = playerX - safeCenterX;
@@ -533,9 +532,9 @@ export const constrainPlayerToSafeZone = (
   playerRadius: number
 ): { x: number; y: number; wasConstrained: boolean } => {
   const sz = gameState.safe_zone;
-  const safeCenterX = sz.x + sz.radius / 2;
-  const safeCenterY = sz.y + sz.radius / 2;
-  const safeRadius = sz.radius / 2;
+  const safeCenterX = sz.x;
+  const safeCenterY = sz.y;
+  const safeRadius = sz.radius;
   
   // Расстояние от центра игрока до центра safe-zone
   const dx = playerX - safeCenterX;

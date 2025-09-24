@@ -5,6 +5,8 @@ import { drawBackground, drawBonusZones, drawFood, drawMap, drawPlayers, getLoca
 
 interface IGameCanvas {
   wsc: WSClient;
+  // Optional explicit user id override (useful for demo/guest mode)
+  myUserId?: string;
 }
 
 // Константы для оптимизации производительности
@@ -18,7 +20,7 @@ const CONSTANTS = {
   FRAME_TIME: 1000 / 60, // 16.67ms для 60 FPS
 } as const;
 
-const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
+const GameCanvas: React.FC<IGameCanvas> = ({ wsc, myUserId }) => {
   const { userData, setGameData } = useUserContext();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
@@ -35,6 +37,7 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
   const gameStateRef = useRef<IGameState | null>(null);
   const localPlayerRef = useRef<PlayerData | null>(null);
   const smoothedPlayersRef = useRef<Record<string, { x: number; y: number; r: number }>>({});
+  const lastMoveSentAt = useRef<number>(0);
 
   // Управление производительностью
   const lastFrameTime = useRef(0);
@@ -79,13 +82,15 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
 
       // Инициализация локального игрока
       if (!localPlayerRef.current) {
-        const myPlayer = getLocalPlayer(data, userData.user_id);
+        const currentUserId = myUserId ?? userData.user_id;
+        const myPlayer = getLocalPlayer(data, currentUserId);
         if (myPlayer) {
           localPlayerRef.current = { ...myPlayer };
         }
       } else {
         // Сглаживание позиции игрока для компенсации сетевых задержек
-        const serverPlayer = getLocalPlayer(data, userData.user_id);
+        const currentUserId = myUserId ?? userData.user_id;
+        const serverPlayer = getLocalPlayer(data, currentUserId);
         if (serverPlayer) {
           localPlayerRef.current.x += (serverPlayer.x - localPlayerRef.current.x) * CONSTANTS.INTERPOLATION_FACTOR;
           localPlayerRef.current.y += (serverPlayer.y - localPlayerRef.current.y) * CONSTANTS.INTERPOLATION_FACTOR;
@@ -95,9 +100,18 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
 
       // Оптимизированное сглаживание соперников
       if (data.players) {
+        // Поддерживаем список в актуальном состоянии: удаляем ушедших игроков
+        const currentIds = new Set(
+          data.players.map((obj) => Object.keys(obj)[0])
+        );
+        for (const id of Object.keys(smoothedPlayersRef.current)) {
+          if (!currentIds.has(id)) delete smoothedPlayersRef.current[id];
+        }
+
         for (const obj of data.players) {
           const [id, pdata] = Object.entries(obj)[0];
-          if (id === userData.user_id) continue;
+          const currentUserId = myUserId ?? userData.user_id;
+          if (id === currentUserId) continue;
 
           const p = pdata as PlayerData;
           const sp = smoothedPlayersRef.current[id] ?? { x: p.x, y: p.y, r: p.mass };
@@ -112,7 +126,8 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
       }
 
       // Обновление состояния игрока и интерфейса
-      const myPlayer = getLocalPlayer(data, userData.user_id);
+      const currentUserId = myUserId ?? userData.user_id;
+      const myPlayer = getLocalPlayer(data, currentUserId);
       if (myPlayer) {
         setGameData((prev) => ({
           ...prev,
@@ -133,7 +148,7 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
       window.removeEventListener("mousemove", handleMouseMove);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [wsc, userData.user_id, setGameData, handleMouseMove, handleVisibilityChange]);
+  }, [wsc, userData.user_id, myUserId, setGameData, handleMouseMove, handleVisibilityChange]);
 
   // Оптимизированная игровая петля с контролем FPS
   useEffect(() => {
@@ -196,7 +211,12 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
         const actualDy = constrainedPos.y - (localPlayerRef.current.y - ny * CONSTANTS.MOVEMENT_SPEED);
         
         if (Math.abs(actualDx) > 0.01 || Math.abs(actualDy) > 0.01) {
-          wsc.move(actualDx, actualDy);
+          const now = performance.now();
+          // Троттлинг отправки движения: не чаще, чем раз в 50мс
+          if (now - lastMoveSentAt.current > 50) {
+            lastMoveSentAt.current = now;
+            wsc.move(actualDx, actualDy);
+          }
         }
       }
 
@@ -224,7 +244,8 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
 
       // Синхронизация локального игрока с состоянием
       if (gameStateRef.current && localPlayerRef.current) {
-        const me = getLocalPlayer(gameStateRef.current, userData.user_id);
+        const currentUserId = myUserId ?? userData.user_id;
+        const me = getLocalPlayer(gameStateRef.current, currentUserId);
         if (me) {
           me.x = localPlayerRef.current.x;
           me.y = localPlayerRef.current.y;
@@ -236,7 +257,8 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
       if (gameStateRef.current.players) {
         for (const obj of gameStateRef.current.players) {
           const [id, pdata] = Object.entries(obj)[0];
-          if (id === userData.user_id) continue;
+          const currentUserId = myUserId ?? userData.user_id;
+          if (id === currentUserId) continue;
 
           const p = pdata as PlayerData;
           const sm = smoothedPlayersRef.current[id];
@@ -248,7 +270,8 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
         }
       }
 
-  drawPlayers(ctx, gameStateRef.current, userData.user_id, cameraX, cameraY, scale.current);
+  const currentUserId = myUserId ?? userData.user_id;
+  drawPlayers(ctx, gameStateRef.current, currentUserId, cameraX, cameraY, scale.current);
   // Затемняем зону вне сейф-зоны, затем рисуем контур поверх
   drawOutsideDimOverlay(ctx, gameStateRef.current, cameraX, cameraY, scale.current);
   drawSafeZoneOverlay(ctx, gameStateRef.current, cameraX, cameraY, scale.current);
@@ -267,7 +290,7 @@ const GameCanvas: React.FC<IGameCanvas> = ({ wsc }) => {
     frameId = requestAnimationFrame(loop);
 
     return () => cancelAnimationFrame(frameId);
-  }, [userData.user_id, wsc]);
+  }, [userData.user_id, myUserId, wsc]);
 
   // Мемоизированные стили канваса
   const canvasStyle = useMemo(() => ({

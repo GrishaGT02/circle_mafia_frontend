@@ -6,6 +6,7 @@ import { MaintenanceProvider } from './context/MaintenanceContext';
 import Notification from './components/ui/Notification';
 import MaintenanceOverlay from './components/ui/MaintenanceOverlay';
 import MaintenanceAdminPanel from './components/ui/MaintenanceAdminPanel';
+import FirstRunGate from './components/ui/FirstRunGate';
 
 // Lazy pages
 const Index = React.lazy(() => import('./components/pages/Index'));
@@ -41,15 +42,17 @@ const AppContent: React.FC = () => {
       <Notification />
       <MaintenanceOverlay />
       <MaintenanceAdminPanel />
-      <BrowserRouter>
-        <Suspense fallback={null}>
-          <Routes>
-            {routes.map(({ path, component: Component }, index) => (
-              <Route key={index} path={path} element={<Component />} />
-            ))}
-          </Routes>
-        </Suspense>
-      </BrowserRouter>
+      <FirstRunGate>
+        <BrowserRouter>
+          <Suspense fallback={null}>
+            <Routes>
+              {routes.map(({ path, component: Component }, index) => (
+                <Route key={index} path={path} element={<Component />} />
+              ))}
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+      </FirstRunGate>
     </>
   );
 };

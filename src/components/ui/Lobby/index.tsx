@@ -37,6 +37,15 @@ const Lobby: React.FC<ILobby> = ({ initGame, wsc }) => {
       setwsData((wsd) => ({ ...wsd, players: data.players }))
     })
 
+    wsc.onPlayerLeft((data) => {
+      console.log("Игрок вышел", data)
+      if (data.players && Array.isArray(data.players)) {
+        setwsData((wsd) => ({ ...wsd, players: data.players! }))
+      } else if (data.user_id) {
+        setwsData((wsd) => ({ ...wsd, players: wsd.players.filter(p => p.user_id !== data.user_id) }))
+      }
+    })
+
     if (wsData.time_to_start !== null) {
       console.log('game started in', wsData.time_to_start)
       setSeconds(wsData.time_to_start)

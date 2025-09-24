@@ -223,7 +223,7 @@ const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
             >
               <span className="font-montserrat font-bold text-sm text-center"
                 style={{ color: isDesktop ? '#f33' : '#FFF' }}
-              >DESKTOPE</span>
+              >DESKTOP</span>
             </button>
           </div>
         </div>

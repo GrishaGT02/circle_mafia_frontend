@@ -89,6 +89,11 @@ export class WSClient {
     socket.on("player_joined", cb)
   }
 
+  onPlayerLeft(cb: (data: { user_id?: string; players?: { username: string; user_id: string }[]; room_id?: string }) => void) {
+    // сервер может прислать либо user_id вышедшего, либо актуальный список игроков
+    socket.on("player_left", cb)
+  }
+
   startGame(roomID: string) {
     socket.emit("start_game", { room_id: roomID })
   }

@@ -9,6 +9,8 @@ import UserService from "../../../services/users";
 import { formatTime } from "../../../game/Scripts";
 import SkillButton from "../SkillButton";
 import PopUpExit from "../PopUpExit";
+import FinishOverlay from "./FinishOverlay";
+import { useNavigate } from "react-router-dom";
 
 
 interface IHud {
@@ -17,6 +19,7 @@ interface IHud {
 
 const Hud: React.FC<IHud> = ({ wsc }) => {
   const { userData, gameData, setGameData } = useUserContext();
+  const navigate = useNavigate();
   const [avatarLink, setAvatarLink] = React.useState<string | null>(null)
   type LeaderboardItem = { username: string; player_id: string; rank: number; mass: number };
   const [leaderboard, setLeaderboard] = React.useState<LeaderboardItem[]>([])
@@ -25,6 +28,7 @@ const Hud: React.FC<IHud> = ({ wsc }) => {
   const [rank, setRank] = React.useState<number>(0)
   const [needExit, setNeedExit] = React.useState<boolean>(false)
   const [needFinished, setNeedFinished] = React.useState<boolean>(false)
+  const [results, setResults] = React.useState<unknown>(null)
 
   React.useEffect(() => {
     (async () => {
@@ -52,15 +56,24 @@ const Hud: React.FC<IHud> = ({ wsc }) => {
     const leaderboardErrorHandler = (data: unknown) => { console.log(data) };
     const skillActivatedHandler = (data: unknown) => { console.log(data) };
     const skillErrorHandler = (data: unknown) => { console.log(data) };
-    const finishedHandler = (data: unknown) => { console.log("finished", data); setNeedFinished(true) };
+    const finishedHandler = (data: unknown) => {
+      console.log("finished", data);
+      setNeedFinished(true);
+      wsc.getGameResult();
+    };
     const phaseChangedHandler = () => { console.log("phase_changed") };
+    const gameResultsHandler = (data: unknown) => {
+      console.log("game_results", data);
+      setResults(data);
+    };
 
     wsc.onLeaderboard(leaderboardHandler)
     wsc.onLeaderboardError(leaderboardErrorHandler)
     wsc.onSkillActivated(skillActivatedHandler)
     wsc.onSkillError(skillErrorHandler)
     wsc.onFinished(finishedHandler)
-    wsc.onPhaseChanged(phaseChangedHandler)
+  wsc.onPhaseChanged(phaseChangedHandler)
+  wsc.onGameResult(gameResultsHandler)
 
     const leaderboardInterval = setInterval(() => {
       wsc.getLeaderboard()
@@ -75,6 +88,7 @@ const Hud: React.FC<IHud> = ({ wsc }) => {
       sock.off("skill_error", skillErrorHandler);
       sock.off("finished", finishedHandler);
       sock.off("phase_changed", phaseChangedHandler);
+      sock.off("game_results", gameResultsHandler);
     };
   }, [userData.user_id, wsc])
 
@@ -223,7 +237,15 @@ const Hud: React.FC<IHud> = ({ wsc }) => {
       </div>
 
       {needExit && <PopUpExit wsc={wsc} onClose={() => setNeedExit(false)} />}
-      {needFinished && ""}
+      {needFinished && (
+        <FinishOverlay
+          results={results}
+          onClose={() => {
+            setNeedFinished(false);
+            navigate("/", { replace: true });
+          }}
+        />
+      )}
     </div>
   )
 }
