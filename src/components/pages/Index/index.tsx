@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import React from "react";
 import Background from "../../ui/Background";
 import Header from "../../ui/Header";
 import RedButton from "../../ui/RedButton";
@@ -6,13 +6,11 @@ import SocialButton from "../../ui/SocialButton";
 import Footer from "../../ui/Footer";
 const PopUpConnectWallet = React.lazy(() => import("../../ui/PopUpConnectWallet"));
 const PopUpHowToPlay = React.lazy(() => import("../../ui/PopUpHowToPlay"));
-import { UserContext } from "../../../context";
+// import { UserContext } from "../../../context";
 
 
 const Index: React.FC = () => {
-  const { isAuth } = useContext(UserContext as any) as any;
-
-  React.useEffect(() => { console.log('isAuth', isAuth) }, [])
+  // const { isAuth } = useContext(UserContext); // не используется на странице
 
 
   const [connectIsOpen, setConnectIsOpen] = React.useState<boolean>(false)
@@ -34,7 +32,97 @@ const Index: React.FC = () => {
     setHowToPlayIsOpen(false)
   }
 
-  // Анимация для текста
+  // Список эмоций (из public/home_img)
+  const emotionImages = React.useMemo(
+    () => [
+      "/home_img/BCO.d7432271-a575-422b-a0c6-e5993ff7cdd4.png",
+      "/home_img/BCO.2d83da7c-6157-4808-a2c8-9aeafb883dcb.png",
+      "/home_img/BCO.50a9fba4-6d59-46a0-9927-895cdb1bf38a.png",
+      "/home_img/BCO.168b374f-e8d6-4ebd-81e9-822a0ff614c3.png",
+      "/home_img/BCO.098225aa-afd7-48b5-b245-6efb64e54573.png",
+      "/home_img/BCO.cd1ddfaf-7396-4845-98f3-dbc44fe3632d.png",
+      "/home_img/BCO.d7416468-33b5-48c6-8ba8-7f8b1c169031.png",
+    ],
+    []
+  );
+
+  // Предзагрузка изображений эмоций
+  React.useEffect(() => {
+    emotionImages.forEach((src) => {
+      const img = new Image();
+      img.src = src;
+    });
+  }, [emotionImages]);
+
+  // Ротация эмоций каждые 3 секунды с кроссфейдом
+  const [idx, setIdx] = React.useState(0);
+  const [prevIdx, setPrevIdx] = React.useState<number | null>(null);
+  const [isFading, setIsFading] = React.useState(false);
+  const intervalRef = React.useRef<number | null>(null);
+  const fadeFrameRef = React.useRef<number | null>(null);
+  const clearPrevTimeoutRef = React.useRef<number | null>(null);
+  const idxRef = React.useRef(idx);
+
+  React.useEffect(() => {
+    idxRef.current = idx;
+  }, [idx]);
+
+  // Плавная ротация эмоций с контролем за анимацией и очисткой таймеров
+  React.useEffect(() => {
+    if (typeof window === "undefined") {
+      return undefined;
+    }
+
+    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+
+    if (prefersReducedMotion) {
+      intervalRef.current = window.setInterval(() => {
+        setPrevIdx(null);
+        setIdx((value) => (value + 1) % emotionImages.length);
+      }, 3000);
+
+      return () => {
+        if (intervalRef.current !== null) {
+          window.clearInterval(intervalRef.current);
+        }
+      };
+    }
+
+    intervalRef.current = window.setInterval(() => {
+      setPrevIdx(idxRef.current);
+      setIsFading(true);
+
+      setIdx((value) => (value + 1) % emotionImages.length);
+
+      if (fadeFrameRef.current !== null) {
+        window.cancelAnimationFrame(fadeFrameRef.current);
+      }
+      fadeFrameRef.current = window.requestAnimationFrame(() => {
+        setIsFading(false);
+      });
+
+      if (clearPrevTimeoutRef.current !== null) {
+        window.clearTimeout(clearPrevTimeoutRef.current);
+      }
+      clearPrevTimeoutRef.current = window.setTimeout(() => {
+        setPrevIdx(null);
+      }, 650);
+    }, 3000);
+
+    return () => {
+      if (intervalRef.current !== null) {
+        window.clearInterval(intervalRef.current);
+      }
+      if (fadeFrameRef.current !== null) {
+        window.cancelAnimationFrame(fadeFrameRef.current);
+      }
+      if (clearPrevTimeoutRef.current !== null) {
+        window.clearTimeout(clearPrevTimeoutRef.current);
+      }
+    };
+  }, [emotionImages.length]);
+
+  // Анимация для текста (оставляем слоган)
   const animatedText = "ABSORB, EARN, SURVIVE".split("").map((char, i) => (
     <span
       key={i}
@@ -48,11 +136,40 @@ const Index: React.FC = () => {
   return (
     <Background>
       <div className="w-full h-screen flex flex-col items-center justify-center">
-        <Header openHowToPlay={openHowToPlay} />
+        {/* Fixed top banner */}
+        <div className="fixed inset-x-0 top-0 z-50 px-4 py-3">
+          <div className="mx-auto max-w-3xl px-4 py-3 rounded-md bg-[#2e120e]/90 text-white text-sm text-center border border-white/10 backdrop-blur-sm shadow-lg">
+            Due to beta testing, payouts for games are temporarily unavailable.
+          </div>
+        </div>
 
-        <main className="flex flex-col gap-20 items-center">
+        {/* Header shifted down by banner height */}
+        <Header openHowToPlay={openHowToPlay} topOffset={68} />
+
+  <main className="flex flex-col gap-20 items-center">
           <div className="flex flex-col gap-4 items-center">
-            <span className="font-bebas text-center font-bold text-6xl text-red-500">CIRCLE MAFIA</span>
+            {/* Ротатор эмоций вместо CHOW */}
+            <div className="relative w-[180px] h-[180px] md:w-[220px] md:h-[220px] lg:w-[260px] lg:h-[260px] select-none">
+              {/* Текущее изображение */}
+              <img
+                key={idx}
+                src={emotionImages[idx]}
+                alt="emotion"
+                className={`absolute inset-0 w-full h-full object-contain transition-all duration-500 ease-out will-change-transform will-change-opacity ${isFading ? "opacity-0 scale-95" : "opacity-100 scale-100"}`}
+                draggable={false}
+              />
+              {/* Предыдущее изображение для кроссфейда */}
+              {prevIdx !== null && (
+                <img
+                  src={emotionImages[prevIdx]}
+                  alt="prev emotion"
+                  className={`absolute inset-0 w-full h-full object-contain transition-all duration-500 ease-out will-change-transform will-change-opacity ${isFading ? "opacity-100 scale-100" : "opacity-0 scale-105"}`}
+                  draggable={false}
+                />
+              )}
+            </div>
+            {/* Название CHOW под логотипом */}
+            <span className="font-bebas text-center font-bold text-6xl text-red-500">CHOW</span>
             <span className="font-montserrat text-center text-xl text-red-500">
               {animatedText}
             </span>
@@ -72,8 +189,8 @@ const Index: React.FC = () => {
             <div className="flex gap-6 items-center">
               <SocialButton
                 onClick={() => {
-                  const tgUrl = (import.meta as any).env?.VITE_TELEGRAM_URL || "https://t.me/";
-                  window.open(tgUrl as string, "_blank");
+                  const tgUrl = import.meta.env.VITE_TELEGRAM_URL || "https://t.me/";
+                  window.open(tgUrl, "_blank");
                 }}
                 type="telegram"
               />

@@ -129,7 +129,7 @@ const Referral: React.FC = () => {
                     <div className="flex flex-col gap-4 items-start w-[740px] border border-gray-200 bg-gray-400 p-6 rounded-lg">
                       <span className="font-montserrat text-sm text-red-400">You receive bonus points for the users you invite through your referral link</span>
                       <div className="w-full flex justify-between items-center p-3 rounded-lg bg-gray-200">
-                        <span className="font-montserrat text-sm text-white">https://circlemafia.io/?referrer=8fisnba4TMygvDTQsFAbHGEHTEs</span>
+                        <span className="font-montserrat text-sm text-white">https://chow.io/?referrer=8fisnba4TMygvDTQsFAbHGEHTEs</span>
                         <button className="cursor-pointer">
                           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <path fillRule="evenodd" clipRule="evenodd" d="M17.176 14.248C17.176 15.8651 15.8651 17.176 14.248 17.176H6.928C5.31091 17.176 4 15.8651 4 14.248V6.928C4 5.31091 5.31091 4 6.928 4H14.248C15.8651 4 17.176 5.31091 17.176 6.928V14.248Z" stroke="#FF3333" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />

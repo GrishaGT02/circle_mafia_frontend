@@ -3,7 +3,7 @@ import type React from "react";
 
 interface ISocialButton {
   type: string;
-  onClick: () => any;
+  onClick: () => void;
 }
 
 const SocialButton: React.FC<ISocialButton> = ({ type, onClick }) => {

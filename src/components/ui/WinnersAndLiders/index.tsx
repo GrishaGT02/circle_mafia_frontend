@@ -6,12 +6,12 @@ const WinnersAndLiders: React.FC = () => {
   const [isWinners, setIsWinners] = React.useState<boolean>(true)
   const [isLeaders, setIsLeaders] = React.useState<boolean>(false)
 
-  const openWinners = (): any => {
+  const openWinners = (): void => {
     setIsWinners(true)
     setIsLeaders(false)
   }
 
-  const openLeaders = (): any => {
+  const openLeaders = (): void => {
     setIsLeaders(true)
     setIsWinners(false)
   }

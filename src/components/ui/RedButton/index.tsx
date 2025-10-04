@@ -4,7 +4,7 @@ interface IRedButton {
   width?: string;
   heigth?: string;
   children: React.ReactElement | React.ReactNode
-  onClick: () => any
+  onClick: () => void
 }
 
 const RedButton: React.FC<IRedButton> = ({ width, heigth, onClick, children }) => {

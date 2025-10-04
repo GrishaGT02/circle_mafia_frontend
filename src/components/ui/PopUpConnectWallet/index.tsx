@@ -1,58 +1,65 @@
 import React from "react";
 import PopUpWrapper from "../PopUpWrapper";
 import QRExample from "../../../assets/QRExample.webp"
-// import { useNavigate } from "react-router-dom";
-// import UserService from "../../../services/users";
-// import { UserContext } from "../../../context";
+import QRCode from "react-qr-code";
+import { useNavigate } from "react-router-dom";
+import UserService from "../../../services/users";
+import { useUserContext } from "../../../context";
 import TronLinkService from "../../../services/tronLink";
+import WalletConnectTronService from "../../../services/walletconnectTron";
 import Scripts from "../../../scripts";
 
 interface IPopUpConnectWallet {
-  onClose: () => any
+  onClose: () => void
 }
 
 const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
-  // const navigate = useNavigate()
+  const navigate = useNavigate()
 
   const [isQR, setIsQR] = React.useState<boolean>(true)
   const [isDesktop, setIsDesktop] = React.useState<boolean>(false)
+  // WalletConnect state
+  const [qrUri, setQrUri] = React.useState<string>("");
+  const [wcAddress, setWcAddress] = React.useState<string>("");
+  const [wcError, setWcError] = React.useState<string>("");
+  const abortRef = React.useRef<AbortController | null>(null);
   // Раздельные статусы по каждому кошельку
   const [walletStatuses, setWalletStatuses] = React.useState<Record<string, string>>({});
   const setStatus = React.useCallback((key: string, status: string) => {
     setWalletStatuses(prev => ({ ...prev, [key]: status }));
   }, []);
-  const [showTronLinkInstall, _setShowTronLinkInstall] = React.useState(false);
+  const [showTronLinkInstall] = React.useState(false);
+  const { setIsAuth, setAccessToken, setUserData } = useUserContext();
 
   // Конфигурация ссылок/deeplink по кошелькам (переопределяется через env при необходимости)
-  const env = (import.meta as any).env || {};
   const walletLinks: Record<string, { desktop: string; mobile?: string; mobileAction?: () => void } > = {
     tronlink: {
-      desktop: env.VITE_TRONLINK_DESKTOP_URL || "https://tronlink.org/",
+      desktop: import.meta.env.VITE_TRONLINK_DESKTOP_URL || "https://tronlink.org/",
       mobileAction: () => TronLinkService.redirectToMobileApp(),
     },
     solflare: {
-      desktop: env.VITE_SOLFLARE_DESKTOP_URL || "https://solflare.com/",
-      mobile: env.VITE_SOLFLARE_MOBILE_DEEPLINK || "solflare://",
+      desktop: import.meta.env.VITE_SOLFLARE_DESKTOP_URL || "https://solflare.com/",
+      mobile: import.meta.env.VITE_SOLFLARE_MOBILE_DEEPLINK || "solflare://",
     },
     phantom: {
-      desktop: env.VITE_PHANTOM_DESKTOP_URL || "https://phantom.app/",
-      mobile: env.VITE_PHANTOM_MOBILE_DEEPLINK || "phantom://",
+      desktop: import.meta.env.VITE_PHANTOM_DESKTOP_URL || "https://phantom.app/",
+      mobile: import.meta.env.VITE_PHANTOM_MOBILE_DEEPLINK || "phantom://",
     },
     ledger: {
-      desktop: env.VITE_LEDGER_DESKTOP_URL || "https://www.ledger.com/ledger-live",
-      mobile: env.VITE_LEDGER_MOBILE_DEEPLINK || "ledgerlive://",
+      desktop: import.meta.env.VITE_LEDGER_DESKTOP_URL || "https://www.ledger.com/ledger-live",
+      mobile: import.meta.env.VITE_LEDGER_MOBILE_DEEPLINK || "ledgerlive://",
     },
     torus: {
-      desktop: env.VITE_TORUS_DESKTOP_URL || "https://app.tor.us/",
-      mobile: env.VITE_TORUS_MOBILE_DEEPLINK || "https://app.tor.us/",
+      desktop: import.meta.env.VITE_TORUS_DESKTOP_URL || "https://app.tor.us/",
+      mobile: import.meta.env.VITE_TORUS_MOBILE_DEEPLINK || "https://app.tor.us/",
     },
     solog: {
-      desktop: env.VITE_SOLOG_DESKTOP_URL || "https://www.sologenic.com/",
-      mobile: env.VITE_SOLOG_MOBILE_DEEPLINK || "https://www.sologenic.com/",
+      desktop: import.meta.env.VITE_SOLOG_DESKTOP_URL || "https://www.sologenic.com/",
+      mobile: import.meta.env.VITE_SOLOG_MOBILE_DEEPLINK || "https://www.sologenic.com/",
     },
     safepal: {
-      desktop: env.VITE_SAFEPAL_DESKTOP_URL || "https://www.safepal.com/",
-      mobile: env.VITE_SAFEPAL_MOBILE_DEEPLINK || "safepal://",
+      desktop: import.meta.env.VITE_SAFEPAL_DESKTOP_URL || "https://www.safepal.com/",
+      mobile: import.meta.env.VITE_SAFEPAL_MOBILE_DEEPLINK || "safepal://",
     },
   };
 
@@ -88,23 +95,114 @@ const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
     openExternal(cfg.desktop, true);
   };
 
-  const openQR = (): any => {
+  const openQR = (): void => {
     setIsQR(true)
     setIsDesktop(false)
+    // Автозапуск WalletConnect при открытии вкладки QR
+    if (!qrUri && !wcAddress) void startWalletConnect();
   }
 
-  const openDesktop = (): any => {
+  const openDesktop = (): void => {
     setIsDesktop(true)
     setIsQR(false)
   }
 
   // Упрощённое подключение переведено на openWallet/handleWalletClick
 
+  // TronLink desktop flow with server nonce binding
+  const connectTronLinkFlow = async () => {
+    try {
+      setStatus('tronlink', 'Requesting access...');
+      if (!TronLinkService.isInstalled()) {
+        setStatus('tronlink', 'TronLink not installed');
+        return;
+      }
+      await TronLinkService.requestAccounts();
+      const address = TronLinkService.getWalletAddress();
+      if (!address) throw new Error('No TronLink address');
+      setStatus('tronlink', `Connected: ${Scripts.shortTron(address)}`);
+
+      const nonce = await UserService.getNonce(address);
+      const signature = await TronLinkService.signMessage(nonce);
+      const res = await UserService.login(address, signature, nonce);
+      if (res?.access_token) {
+        localStorage.setItem('accessToken', res.access_token);
+        if (res?.user_id) localStorage.setItem('user_id', String(res.user_id));
+        setAccessToken(res.access_token);
+        setIsAuth(true);
+        const me = await UserService.getMe();
+        setUserData({
+          user_id: me.user_id ?? '',
+          username: me.username ?? '',
+          wallet_address: me.wallet_address ?? '',
+          balance: me.balance,
+        });
+      }
+  setStatus('tronlink', `Linked: ${Scripts.shortTron(address)}`);
+  navigate('/home', { replace: true });
+  onClose();
+    } catch (error: unknown) {
+      const msg = (error instanceof Error ? error.message : 'TronLink error');
+      setStatus('tronlink', msg);
+    }
+  };
+
   // Заглушка для прочих кошельков: обновляет только их локальный статус
   const handleWalletClick = (key: string) => {
     setStatus(key, "Opening...");
-    openWallet(key);
+    if (key === 'tronlink') {
+      void connectTronLinkFlow();
+    } else {
+      openWallet(key);
+    }
   }
+
+  // Запуск WalletConnect QR-флоу
+  const startWalletConnect = React.useCallback(async () => {
+    try {
+      setWcError("");
+      setWcAddress("");
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const svc = WalletConnectTronService.get();
+      const { address } = await svc.connect((uri) => setQrUri(uri), controller.signal);
+      setWcAddress(address);
+      setStatus("tronlink", `Connected: ${Scripts.shortTron(address)}`);
+
+      // Nonce -> Sign -> Login
+      const nonce = await UserService.getNonce(address);
+      const signature = await svc.signMessage(nonce);
+      const res = await UserService.login(address, signature, nonce);
+      if (res?.access_token) {
+        localStorage.setItem("accessToken", res.access_token);
+        if (res?.user_id) localStorage.setItem("user_id", String(res.user_id));
+        setAccessToken(res.access_token);
+        setIsAuth(true);
+        const me = await UserService.getMe();
+        setUserData({
+          user_id: me.user_id ?? "",
+          username: me.username ?? "",
+          wallet_address: me.wallet_address ?? "",
+          balance: me.balance,
+        });
+      }
+  setStatus("tronlink", `Linked: ${Scripts.shortTron(address)}`);
+  navigate('/home', { replace: true });
+  onClose();
+    } catch (e: unknown) {
+      const msg = (e instanceof Error && e.message) ? e.message : "WalletConnect error";
+      setWcError(msg);
+    } finally {
+      abortRef.current = null;
+    }
+  }, [setStatus, setAccessToken, setIsAuth, setUserData, onClose]);
+
+  // Очистка при закрытии попапа
+  React.useEffect(() => {
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+    };
+  }, []);
 
   return (
     <PopUpWrapper onClose={onClose}>
@@ -125,20 +223,53 @@ const PopUpConnectWallet: React.FC<IPopUpConnectWallet> = ({ onClose }) => {
             >
               <span className="font-montserrat font-bold text-sm text-center"
                 style={{ color: isDesktop ? '#f33' : '#FFF' }}
-              >DESKTOPE</span>
+              >DESKTOP</span>
             </button>
           </div>
         </div>
         {isQR && (
           <div className="w-full flex flex-col items-center gap-6">
             <span className="text-center font-montserrat text-xs text-gray-100">Scan QR-code with a WalletConnect-compatible wallet</span>
-            <div className="w-[230px] h-[230px] rounded-lg bg-cover bg-no-repeat"
-              style={{ backgroundImage: `url(${QRExample})` }}
-            >
+            {wcAddress ? (
+              <div className="w-full flex flex-col items-center gap-2">
+                <span className="text-center font-montserrat text-sm text-green-500">Connected</span>
+                <span className="text-center font-montserrat text-xs text-gray-200">{wcAddress}</span>
+              </div>
+            ) : (
+              <div className="w-[230px] h-[230px] rounded-lg bg-black/20 flex items-center justify-center p-2">
+                {qrUri ? (
+                  <QRCode value={qrUri} size={210} style={{ height: "210px", width: "210px" }} />
+                ) : (
+                  <div className="w-full h-full rounded-lg bg-cover bg-no-repeat" style={{ backgroundImage: `url(${QRExample})` }} />
+                )}
+              </div>
+            )}
+            {wcError && (
+              <span className="text-center font-montserrat text-xs text-red-500">{wcError}</span>
+            )}
+            <div className="w-full flex items-center gap-4">
+              <button
+                className="w-full cursor-pointer"
+                onClick={async () => {
+                  if (qrUri) await navigator.clipboard.writeText(qrUri);
+                }}
+              >
+                <span className="text-center font-montserrat text-xs text-red-500">Copy to clipboard</span>
+              </button>
+              <button
+                className="w-full cursor-pointer"
+                onClick={() => {
+                  if (abortRef.current) abortRef.current.abort();
+                  setQrUri("");
+                  setWcAddress("");
+                  setWcError("");
+                  void startWalletConnect();
+                }}
+              >
+                <span className="text-center font-montserrat text-xs text-gray-300">Refresh</span>
+              </button>
             </div>
-            <button className="w-full cursor-pointer">
-              <span className="text-center font-montserrat text-xs text-red-500">Copy to clipboard</span>
-            </button>
+            <span className="text-[10px] text-gray-400 text-center">Requires VITE_WC_PROJECT_ID to be set</span>
           </div>
         )}
         {isDesktop && (

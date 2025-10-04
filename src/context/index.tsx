@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useState } from "react";
 import UserService from "../services/users";
 import type { IRoom } from "../services/wsClient";
@@ -10,6 +11,7 @@ export interface IUserData {
   user_id: string;
   username: string;
   wallet_address: string;
+  balance?: number;
 }
 
 export interface IPlayer {
@@ -20,8 +22,9 @@ export interface IPlayer {
 export interface IWSData {
   isAuth: boolean;
   currentRoom: string | null;
-  players: IPlayer[],
-  roomData: IRoom | null
+  players: IPlayer[];
+  roomData: IRoom | null;
+  time_to_start: number | null;
 }
 
 export interface IGameData {
@@ -31,20 +34,32 @@ export interface IGameData {
   availableForUse: number
 }
 
-export const UserContext = createContext();
+export interface IUserContextValue {
+  isAuth: boolean;
+  setIsAuth: React.Dispatch<React.SetStateAction<boolean>>;
+  userData: IUserData;
+  setUserData: React.Dispatch<React.SetStateAction<IUserData>>;
+  accessToken: string;
+  setAccessToken: React.Dispatch<React.SetStateAction<string>>;
+  wsData: IWSData;
+  setwsData: React.Dispatch<React.SetStateAction<IWSData>>;
+  gameData: IGameData;
+  setGameData: React.Dispatch<React.SetStateAction<IGameData>>;
+}
+
+export const UserContext = createContext<IUserContextValue | undefined>(undefined);
 
 const UserProvider: React.FC<IUserProvider> = ({ children }) => {
   const [isAuth, setIsAuth] = useState(false);
-  const [userData, setUserData] = useState<IUserData | {}>({})
+  const [userData, setUserData] = useState<IUserData>({ user_id: "", username: "", wallet_address: "" })
   const [wsData, setwsData] = useState<IWSData>({
     isAuth: false,
     currentRoom: null,
     players: [],
-    roomData: null
+    roomData: null,
+    time_to_start: null,
   })
-  const [gameData, setGameData] = useState<IGameData | {}>({
-    boost: 0, shield: 0, teleport: 0, availableForUse: 5
-  })
+  const [gameData, setGameData] = useState<IGameData>({ boost: 0, shield: 0, teleport: 0, availableForUse: 5 })
 
   const [accessToken, setAccessToken] = useState<string>("")
 
@@ -56,9 +71,9 @@ const UserProvider: React.FC<IUserProvider> = ({ children }) => {
       UserService.getMe().then((userProfile) => {
         console.log({ userProfile })
         setUserData({
-          user_id: userProfile.user_id,
-          username: userProfile.username,
-          wallet_address: userProfile.wallet_address
+          user_id: userProfile.user_id ?? "",
+          username: userProfile.username ?? "",
+          wallet_address: userProfile.wallet_address ?? ""
         })
       })
     }
@@ -76,7 +91,7 @@ const UserProvider: React.FC<IUserProvider> = ({ children }) => {
     accessToken
   ])
 
-  return <UserContext.Provider value={{
+  const value: IUserContextValue = {
     isAuth,
     setIsAuth,
     userData,
@@ -87,8 +102,16 @@ const UserProvider: React.FC<IUserProvider> = ({ children }) => {
     setwsData,
     gameData,
     setGameData
-  }}>{children}</UserContext.Provider>;
+  };
+
+  return <UserContext.Provider value={value}>{children}</UserContext.Provider>;
 };
 
 export default UserProvider;
+
+export const useUserContext = () => {
+  const ctx = React.useContext(UserContext);
+  if (!ctx) throw new Error("UserContext is not provided");
+  return ctx;
+};
 

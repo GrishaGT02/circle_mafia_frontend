@@ -1,7 +1,7 @@
 import type React from "react";
 
 interface IPopUpWrapper {
-  onClose: () => any;
+  onClose: () => void;
   children: React.ReactElement | React.ReactNode;
 }
 

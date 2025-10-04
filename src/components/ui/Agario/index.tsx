@@ -1,6 +1,5 @@
-import React, { useContext } from "react";
+import React from "react";
 import type { WSClient } from "../../../services/wsClient";
-import { UserContext } from "../../../context";
 import GameCanvas from "../GameCanvas";
 import Hud from "../Hud";
 

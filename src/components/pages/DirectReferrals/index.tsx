@@ -68,7 +68,7 @@ const DirectReferral: React.FC = () => {
                       <img src={TestUserImg} className="w-16 h-16 rounded-[50%]" />
                       <div className="flex flex-col gap-1 items-center">
                         <span className="font-montserrat font-bold text-lg text-white">NEONSTRIKEX</span>
-                        <span className="font-montserrat font-bold text-xs text-gray-100">Joined Circle Mafia on Apr 12, 2025</span>
+                        <span className="font-montserrat font-bold text-xs text-gray-100">Joined CHOW on Apr 12, 2025</span>
                       </div>
 
                     </div>

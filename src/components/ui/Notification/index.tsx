@@ -1,4 +1,3 @@
-import React from 'react';
 import { useNotificationContext } from '../../../context/NotificationContext';
 
 const NotificationIcon = ({ type }: { type: string }) => {

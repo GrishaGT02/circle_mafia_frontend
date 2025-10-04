@@ -1,11 +1,10 @@
-import React, { useContext } from "react";
-import TestAvatar from "../../../assets/avatar.png"
+import React from "react";
 import FrameImg from "../../../assets/Frame.png"
 import SolanaSVG from "../../../assets/solana.svg"
 import RedButton from "../RedButton";
 import WhiteButton from "../WhiteButton";
 import { useNavigate } from "react-router-dom";
-import { UserContext } from "../../../context";
+import { useUserContext } from "../../../context";
 import UserService from "../../../services/users";
 import { apiURL } from "../../../constans";
 import Scripts from "../../../scripts";
@@ -13,7 +12,7 @@ import Scripts from "../../../scripts";
 
 const Account: React.FC = () => {
   const navigate = useNavigate()
-  const { userData } = useContext(UserContext)
+  const { userData } = useUserContext()
   const [walletCreated, setWalletCreated] = React.useState<boolean>(false)
   const [nickname, setNickname] = React.useState<string>("")
   const [balance, setBalance] = React.useState<number>(0)
@@ -27,8 +26,8 @@ const Account: React.FC = () => {
 
     const formData = new FormData();
     formData.append("file", file);
-    const res = await UserService.uploadAvatar(formData)
-    if (res?.avatar_url) {
+    const res = await UserService.uploadAvatar(formData) as { avatar_url?: string };
+    if (res && res.avatar_url) {
       console.log({ res })
       setAvatarLink(`${apiURL}${res.avatar_url}`)
     }
@@ -40,7 +39,7 @@ const Account: React.FC = () => {
 
   React.useEffect(() => {
     setNickname(userData.username || "")
-    setBalance(userData.balance || 0)
+    setBalance(userData.balance ?? 0)
     setWalletAddress(Scripts.shortTron(userData.wallet_address || ""))
   }, [userData])
 

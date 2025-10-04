@@ -2,7 +2,7 @@ import type React from "react";
 
 interface IWhiteButton {
   children: React.ReactElement | React.ReactNode
-  onClick: () => any
+  onClick: () => void
   noIco?: boolean;
 }
 
