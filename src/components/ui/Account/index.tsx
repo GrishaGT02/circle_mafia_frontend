@@ -19,6 +19,14 @@ const Account: React.FC = () => {
   const [walletAddress, setWalletAddress] = React.useState("0x3234565..34")
   const [avatarLink, setAvatarLink] = React.useState<string>("")
 
+  const startDemoGame = () => {
+    const currentUrl = new URL(window.location.href);
+    currentUrl.searchParams.set('demo', '1');
+    currentUrl.searchParams.set('skipSplash', '1');
+
+    window.location.href = currentUrl.toString();
+  }
+
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -166,9 +174,14 @@ const Account: React.FC = () => {
               </div>
             </div>
             <span className="font-montserrat text-xs text-gray-100">We will match you with a game that fits your bet</span>
-            <RedButton onClick={() => { navigate("/game") }}>
-              Search for a game
-            </RedButton>
+            <div className="flex flex-col gap-2">
+              <RedButton onClick={() => { navigate("/game") }}>
+                Search for a game
+              </RedButton>
+              <RedButton onClick={startDemoGame}>
+                Play with bots
+              </RedButton>
+            </div>
           </div>
         )}
       </div>
@@ -229,13 +242,22 @@ const Account: React.FC = () => {
                 <span className="font-montserrat text-xs text-white max-w-[174px]">
                   Create your game wallet and start earning!
                 </span>
-                <RedButton
-                  width="114px"
-                  heigth="36px"
-                  onClick={() => { setWalletCreated(true) }}
-                >
-                  Create wallet
-                </RedButton>
+                <div className="flex flex-col gap-2">
+                  <RedButton
+                    width="114px"
+                    heigth="36px"
+                    onClick={startDemoGame}
+                  >
+                    Play with bots
+                  </RedButton>
+                  <RedButton
+                    width="114px"
+                    heigth="36px"
+                    onClick={() => { setWalletCreated(true) }}
+                  >
+                    Create wallet
+                  </RedButton>
+                </div>
               </>
             )}
           </div>

@@ -20,6 +20,7 @@ const Cookies = React.lazy(() => import('./components/pages/Cookies'));
 const Terms = React.lazy(() => import('./components/pages/Terms'));
 const FAQ = React.lazy(() => import('./components/pages/Faq'));
 const HotkeyTest = React.lazy(() => import('./components/pages/HotkeyTest'));
+const Profile = React.lazy(() => import('./components/pages/Profile'));
 
 const routes = [
   { path: '/', component: Index },
@@ -33,6 +34,7 @@ const routes = [
   { path: '/terms', component: Terms },
   { path: '/faq', component: FAQ },
   { path: '/hotkey-test', component: HotkeyTest },
+  { path: '/profile', component: Profile },
 ];
 
 // Внутренний компонент для использования контекстов

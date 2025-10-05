@@ -1,4 +1,5 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
 import Background from "../../ui/Background";
 import Header from "../../ui/Header";
 import RedButton from "../../ui/RedButton";
@@ -11,7 +12,7 @@ const PopUpHowToPlay = React.lazy(() => import("../../ui/PopUpHowToPlay"));
 
 const Index: React.FC = () => {
   // const { isAuth } = useContext(UserContext); // не используется на странице
-
+  const navigate = useNavigate();
 
   const [connectIsOpen, setConnectIsOpen] = React.useState<boolean>(false)
   const [howToPlayIsOpen, setHowToPlayIsOpen] = React.useState<boolean>(false)
@@ -30,6 +31,18 @@ const Index: React.FC = () => {
 
   const closeHowToPlay = () => {
     setHowToPlayIsOpen(false)
+  }
+
+  const startDemoGame = () => {
+    const currentUrl = new URL(window.location.href);
+    currentUrl.searchParams.set('demo', '1');
+    currentUrl.searchParams.set('skipSplash', '1');
+    
+    window.location.href = currentUrl.toString();
+  }
+
+  const openProfile = () => {
+    navigate('/profile');
   }
 
   // Список эмоций (из public/home_img)
@@ -183,9 +196,17 @@ const Index: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-10 items-center">
-            <RedButton onClick={openConnect}>
-              Connect  wallet
-            </RedButton>
+            <div className="flex flex-col gap-3">
+              <RedButton onClick={openConnect}>
+                Connect  wallet
+              </RedButton>
+              <RedButton onClick={startDemoGame}>
+                Play with bots
+              </RedButton>
+              <RedButton onClick={openProfile}>
+                Профиль
+              </RedButton>
+            </div>
             <div className="flex gap-6 items-center">
               <SocialButton
                 onClick={() => {
